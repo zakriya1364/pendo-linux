@@ -18,7 +18,65 @@ done
 "$ROOT/build/build-rpm.sh"
 
 KS="$WORK/ks"; rm -rf "$KS"; mkdir -p "$KS"
-git clone --depth 1 --branch "f$PENDO_FEDORA" https://pagure.io/fedora-kickstarts.git "$KS/upstream"
+
+# --- Fedora kickstarts ------------------------------------------------------
+# The historical pagure.io/fedora-kickstarts repository is a retired static
+# archive (pagure.io was sunset in 2026) and it never gained an f44 branch:
+# Fedora moved image definitions to kiwi after f43. We therefore ask for the
+# exact f$PENDO_FEDORA branch, and only if it does not exist fall back to the
+# newest fNN release branch that is NOT newer than the target. Any other
+# mismatch is a hard failure - we never silently jump to main/rawhide.
+KS_REPO_URLS=(
+  "https://git.almalinux.org/srbala/fedora-kickstarts.git"
+  "https://pagure.io/fedora-kickstarts.git"
+)
+
+select_ks_ref() {
+  local url="$1" target="$2" heads exact best n
+  heads="$(timeout 60 git ls-remote --heads "$url" 2>/dev/null | sed 's#.*refs/heads/##' || true)"
+  [ -n "$heads" ] || return 1
+  exact="f${target}"
+  if printf '%s\n' "$heads" | grep -qx "$exact"; then
+    printf '%s\n' "$exact"
+    return 0
+  fi
+  best=""
+  for n in $(printf '%s\n' "$heads" | grep -E '^f[0-9]+$' | sed 's/^f//' | sort -n); do
+    [ "$n" -le "$target" ] && best="$n"
+  done
+  [ -n "$best" ] || return 1
+  printf 'f%s\n' "$best"
+}
+
+KSREF=""; KSURL=""
+for url in "${KS_REPO_URLS[@]}"; do
+  if ref="$(select_ks_ref "$url" "$PENDO_FEDORA")"; then
+    if [ "$ref" != "f${PENDO_FEDORA}" ]; then
+      echo "WARNING: upstream branch f${PENDO_FEDORA} not found at $url" >&2
+      echo "WARNING: using newest compatible release branch $ref instead." >&2
+    fi
+    echo "Fetching fedora-kickstarts branch $ref from $url"
+    rm -rf "$KS/upstream"
+    if timeout 300 git clone --depth 1 --branch "$ref" "$url" "$KS/upstream" 2>&1; then
+      KSREF="$ref"; KSURL="$url"; break
+    fi
+    rm -rf "$KS/upstream"
+    if timeout 300 git clone --branch "$ref" "$url" "$KS/upstream" 2>&1; then
+      KSREF="$ref"; KSURL="$url"; break
+    fi
+  else
+    echo "WARNING: no Fedora kickstart release branch (fNN <= f${PENDO_FEDORA}) at $url" >&2
+  fi
+done
+
+if [ -z "$KSREF" ]; then
+  echo "ERROR: unable to fetch a Fedora kickstart branch compatible with Fedora $PENDO_FEDORA." >&2
+  echo "       Tried: ${KS_REPO_URLS[*]}" >&2
+  echo "       Refusing to fall back to main/rawhide; fix the source or pin a branch." >&2
+  exit 1
+fi
+echo "Using fedora-kickstarts $KSREF (commit $(git -C "$KS/upstream" rev-parse --short HEAD)) from $KSURL"
+
 cp "$KS"/upstream/*.ks "$KS"/
 cp "$KSDIR"/pendo-live.ks "$KSDIR"/pendo-payload.ks "$KSDIR"/pendo-repo.ks "$KS"/
 ( cd "$KS" && ksflatten -v "F$PENDO_FEDORA" -c pendo-live.ks -o flat-pendo-live.ks && ksvalidator -v "F$PENDO_FEDORA" flat-pendo-live.ks )
