@@ -11,7 +11,8 @@ Requires:       gnome-shell-extension-dash-to-dock
 Requires:       rsync
 Requires:       flatpak
 BuildRequires:  systemd-rpm-macros
-BuildRequires:  imagemagick
+BuildRequires:  ImageMagick
+BuildRequires:  librsvg2-tools
 
 %description
 Wallpaper, logo, system-wide dconf defaults (Dash to Dock, wallpaper, media
@@ -20,8 +21,17 @@ optional backup/scan/Flatpak setup, and small administration helpers.
 
 %prep
 %autosetup -n %{name}-%{version}
-# Convert SVG logo to PNG for Plymouth boot splash
-convert assets/pendo-logo.svg -resize 256x256 build/pendo-logo.png
+mkdir -p build
+if command -v rsvg-convert >/dev/null 2>&1; then
+    rsvg-convert -w 256 -h 256 -o build/pendo-logo.png assets/pendo-logo.svg
+elif command -v convert >/dev/null 2>&1; then
+    convert -background none assets/pendo-logo.svg -resize 256x256 build/pendo-logo.png
+elif command -v magick >/dev/null 2>&1; then
+    magick -background none assets/pendo-logo.svg -resize 256x256 build/pendo-logo.png
+else
+    echo "No SVG to PNG converter (install ImageMagick or librsvg2-tools)" >&2
+    exit 1
+fi
 
 %build
 # nothing to build
@@ -37,7 +47,6 @@ install -D -m 0644 assets/pendo-wallpaper.webp \
     %{buildroot}/usr/share/backgrounds/pendo/pendo-default.webp
 install -D -m 0644 assets/pendo-logo.svg \
     %{buildroot}/usr/share/icons/hicolor/scalable/apps/pendo-logo.svg
-# Install PNG for Plymouth
 install -D -m 0644 build/pendo-logo.png \
     %{buildroot}/usr/share/plymouth/themes/pendo/logo.png
 
@@ -49,6 +58,7 @@ dconf update || :
 %config(noreplace) /etc/dconf/db/local.d/locks/01-pendo-locks
 %config(noreplace) /etc/ssh/sshd_config.d/10-pendo.conf
 %config(noreplace) /etc/gitconfig
+%config(noreplace) /etc/xdg/fastfetch/config.jsonc
 /etc/profile.d/pendo-dev.sh
 /etc/skel/Portfolio
 %dir /etc/pendo
@@ -56,7 +66,7 @@ dconf update || :
 /usr/share/gnome-background-properties/pendo-wallpapers.xml
 /usr/share/icons/hicolor/scalable/apps/pendo-logo.svg
 /usr/share/pendo
-/usr/share/plymouth/themes/pendo/logo.png
+/usr/share/plymouth/themes/pendo
 /usr/libexec/pendo
 /usr/bin/pendo-lab-reset
 %{_unitdir}/pendo-*.service

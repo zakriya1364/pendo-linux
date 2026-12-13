@@ -1,5 +1,5 @@
 # =====================================================================
-# PENDO LINUX 2.0 - LIVE ISO KICKSTART
+# PENDO LINUX 2.1 - LIVE ISO KICKSTART
 # =====================================================================
 # Not usable on its own: build/build-iso.sh copies Fedora's
 # fedora-kickstarts (matching release branch) next to this file and runs

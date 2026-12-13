@@ -2,57 +2,100 @@ name: Pendo Linux 2.1 ISO Build
 
 on:
   workflow_dispatch:
-    description: "Build Pendo Linux 2.1 ISO (run after validation passes)"
     inputs:
       channel:
         description: "Update channel to test (stable/testing)"
         default: "stable"
         required: false
 
-jobs:
-  preflight:
-    name: Static Validation (Fedora 44)
-    runs-on: ubuntu-latest
-    container: fedora:44
-    permissions:
-      contents: write
-      issues: write
+permissions:
+  contents: read
 
+jobs:
+  source-verification:
+    name: Source verification
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           ref: pendo-2.1-dev
 
-      - name: Install build tools
+      - name: Verify Pendo 2.1 source tree
         run: |
-          dnf -y install pykickstart shellcheck rpm-build createrepo_c tar python3 git systemd-rpm-macros imagemagick
+          set -euo pipefail
+          test -f packages/pendo-defaults/pendo-defaults.spec
+          test -f installer/kickstart/pendo-live.ks
+          test -f installer/kickstart/pendo-payload.ks
+          test -f build/build-rpm.sh
+          test -f build/build-iso.sh
+          test -f branding/pendo-logo.svg
+          grep -q '^Version:[[:space:]]*2\.1' packages/pendo-defaults/pendo-defaults.spec
+          echo "Source tree verified on commit $(git rev-parse HEAD)"
 
-      - name: Run preflight validation
+  preflight:
+    name: Preflight validation (Fedora 44)
+    runs-on: ubuntu-latest
+    needs: source-verification
+    container: fedora:44
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: pendo-2.1-dev
+
+      - name: Install validation tools
+        run: |
+          dnf -y install pykickstart shellcheck rpm-build createrepo_c tar python3 git systemd-rpm-macros ImageMagick librsvg2-tools
+
+      - name: Run preflight
         run: |
           chmod +x build/*.sh
           mkdir -p build/logs
           set -o pipefail
-          PENDO_FEDORA=44 ./build/preflight.sh 2>&1 | tee build/logs/preflight.log
+          ./build/preflight.sh 2>&1 | tee build/logs/preflight.log
 
-      - name: Upload preflight log on failure
-        if: failure()
+      - name: Upload preflight log
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: preflight-failure-log
+          name: preflight-log
           path: build/logs/preflight.log
+          if-no-files-found: warn
 
-      - name: Build pendo-defaults RPM
+  rpm-build:
+    name: Build pendo-defaults RPM
+    runs-on: ubuntu-latest
+    needs: preflight
+    container: fedora:44
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: pendo-2.1-dev
+
+      - name: Install RPM build tools
         run: |
+          dnf -y install rpm-build createrepo_c tar python3 git systemd-rpm-macros ImageMagick librsvg2-tools
+
+      - name: Build RPM
+        run: |
+          chmod +x build/*.sh
           mkdir -p build/logs
           set -o pipefail
           ./build/build-rpm.sh 2>&1 | tee build/logs/rpm-build.log
 
-      - name: Upload RPM build log on failure
-        if: failure()
+      - name: Inspect RPM contents
+        run: |
+          ls -l build/repo/*.rpm
+          rpm -qip build/repo/pendo-defaults-*.rpm
+          echo "--- packaged files ---"
+          rpm -qlp build/repo/pendo-defaults-*.rpm
+
+      - name: Upload RPM build log
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: rpm-build-failure-log
+          name: rpm-build-log
           path: build/logs/rpm-build.log
+          if-no-files-found: warn
 
       - name: Upload RPM artifact
         uses: actions/upload-artifact@v4
@@ -60,19 +103,14 @@ jobs:
           name: pendo-defaults-rpm
           path: build/repo/*.rpm
 
-  iso:
+  iso-build:
     name: Build live ISO
     runs-on: ubuntu-latest
+    needs: rpm-build
+    timeout-minutes: 180
     container:
       image: fedora:44
       options: --privileged
-    permissions:
-      contents: write
-      issues: write
-
-    needs: preflight
-    if: success()
-
     steps:
       - uses: actions/checkout@v4
         with:
@@ -80,23 +118,33 @@ jobs:
 
       - name: Install ISO build tools
         run: |
-          dnf -y install lorax-lmc-novirt pykickstart git rpm-build createrepo_c systemd-rpm-macros
-
-      - name: Run preflight (final check)
-        run: PENDO_CONFIRM=yes PENDO_FEDORA=44 ./build/preflight.sh 2>&1 | tee build/logs/final-preflight.log
+          dnf -y install lorax-lmc-novirt anaconda-core anaconda-tui pykickstart git rpm-build createrepo_c systemd-rpm-macros ImageMagick librsvg2-tools xorriso isomd5sum grub2-tools grub2-tools-extra
 
       - name: Build ISO
         run: |
+          chmod +x build/*.sh
           mkdir -p build/logs
           set -o pipefail
           PENDO_CONFIRM=yes PENDO_FEDORA=44 ./build/build-iso.sh 2>&1 | tee build/logs/iso-build.log
 
-      - name: Publish ISO build log on failure
-        if: failure()
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Verify ISO and SHA-256
         run: |
-          ./build/publish-failure-log.sh
+          set -euo pipefail
+          ISO=$(find build/out -name 'pendo-linux-2.1-x86_64.iso' | head -n1)
+          test -n "$ISO"
+          test -s "$ISO"
+          ls -lh "$ISO"
+          SUM=$(find build/out -name 'pendo-linux-2.1-x86_64.iso.sha256' | head -n1)
+          test -n "$SUM"
+          ( cd "$(dirname "$ISO")" && sha256sum -c "$(basename "$SUM")" )
+
+      - name: Upload ISO build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iso-build-log
+          path: build/logs/iso-build.log
+          if-no-files-found: warn
 
       - name: Upload ISO artifact
         uses: actions/upload-artifact@v4
@@ -105,36 +153,26 @@ jobs:
           path: |
             build/out/**/*.iso
             build/out/**/*.sha256
-            build/logs/*.log
 
-  # Report results
-  report:
-    name: Report Build Status
+  artifact-verification:
+    name: Verify ISO artifacts
     runs-on: ubuntu-latest
-    needs: [iso, preflight]
-    if: always()
-
+    needs: iso-build
     steps:
-      - uses: actions/github-script@v7
+      - name: Download ISO artifact
+        uses: actions/download-artifact@v4
         with:
-          script: |
-            const ctx = github.context;
-            const repo = ctx.repo;
+          name: pendo-linux-iso
+          path: artifacts
 
-            // Check if ISO artifact was produced
-            const isoArtifact = ctx.artifact('pendo-linux-iso');
-            const rpmArtifact = ctx.artifact('pendo-defaults-rpm');
-
-            let status = 'completed';
-            let message = 'Pendo Linux 2.1 build workflow completed.';
-
-            if (ctx.failure()) {
-              status = 'failed';
-              message = 'Pendo Linux 2.1 build workflow failed. Check the logs above for details.';
-            }
-
-            // Add a comment to the PR or issue
-            await github.rest.issues.createComment({
-              issue_number: ctx.issue.number,
-              body: '**Pendo Linux 2.1 Build Report**\n\n- **Workflow**: ' + ctx.workflow + '\n- **Branch**: ' + ctx.ref + '\n- **Status**: ' + status + '\n- **Commit**: `' + ctx.sha + '`\n- **ISO Artifact**: ' + (isoArtifact ? 'produced' : 'not produced') + '\n- **RPM Artifact**: ' + (rpmArtifact ? 'produced' : 'not produced') + '\n\n' + message
-            });
+      - name: Verify downloaded ISO and checksum
+        run: |
+          set -euo pipefail
+          ISO=$(find artifacts -name '*.iso' | head -n1)
+          SUM=$(find artifacts -name '*.sha256' | head -n1)
+          test -n "$ISO"
+          test -n "$SUM"
+          ls -lh "$ISO" "$SUM"
+          ( cd "$(dirname "$ISO")" && sha256sum -c "$(basename "$SUM")" )
+          echo "ISO artifact: $(basename "$ISO")"
+          cat "$SUM"

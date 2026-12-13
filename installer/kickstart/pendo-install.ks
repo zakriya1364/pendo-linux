@@ -1,5 +1,5 @@
 # =====================================================================
-# PENDO LINUX 2.0 - UNATTENDED LAB INSTALL (network install, Fedora 44)
+# PENDO LINUX 2.1 - UNATTENDED LAB INSTALL (network install, Fedora 44)
 # =====================================================================
 # Boot the Fedora netinst/Everything installer with:
 #     inst.ks=<url-of-this-file>  pendo.disk=sda  pendo.erase=YES
