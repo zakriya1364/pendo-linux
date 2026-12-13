@@ -68,5 +68,3 @@ dconf update || :
 - Added Plymouth logo PNG conversion and inclusion
 - Updated Fastfetch configuration
 - Refined DNF5 integration
-
-* Previous changelog entries...

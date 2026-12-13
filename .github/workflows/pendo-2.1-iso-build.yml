@@ -25,7 +25,7 @@ jobs:
 
       - name: Install build tools
         run: |
-          dnf -y install pykickstart shellcheck rpm-build createrepo_c tar python3 git systemd-rpm-macros
+          dnf -y install pykickstart shellcheck rpm-build createrepo_c tar python3 git systemd-rpm-macros imagemagick
 
       - name: Run preflight validation
         run: |
