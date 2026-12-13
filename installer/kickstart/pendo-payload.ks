@@ -1,5 +1,5 @@
 # =====================================================================
-# PENDO LINUX 2.0 - SHARED PAYLOAD  (packages + post-install only)
+# PENDO LINUX 2.1 - SHARED PAYLOAD  (packages + post-install only)
 # =====================================================================
 # Included by pendo-live.ks (ISO build) and pendo-install.ks (lab install).
 # Contains ONLY %packages and %post: installer commands (lang, selinux,
@@ -87,6 +87,9 @@ gcc
 make
 nodejs
 npm
+
+# --- Fastfetch branding ----------------------------------------------------
+fastfetch
 
 # --- Docs / misc -----------------------------------------------------------------
 gnome-user-docs

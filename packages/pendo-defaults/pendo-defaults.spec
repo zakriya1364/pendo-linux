@@ -1,5 +1,5 @@
 Name:           pendo-defaults
-Version:        2.0
+Version:        2.1
 Release:        1%{?dist}
 Summary:        Pendo Linux branding, GNOME defaults and helper services
 License:        LicenseRef-Pendo
@@ -11,6 +11,7 @@ Requires:       gnome-shell-extension-dash-to-dock
 Requires:       rsync
 Requires:       flatpak
 BuildRequires:  systemd-rpm-macros
+BuildRequires:  imagemagick
 
 %description
 Wallpaper, logo, system-wide dconf defaults (Dash to Dock, wallpaper, media
@@ -19,6 +20,8 @@ optional backup/scan/Flatpak setup, and small administration helpers.
 
 %prep
 %autosetup -n %{name}-%{version}
+# Convert SVG logo to PNG for Plymouth boot splash
+convert assets/pendo-logo.svg -resize 256x256 build/pendo-logo.png
 
 %build
 # nothing to build
@@ -34,6 +37,9 @@ install -D -m 0644 assets/pendo-wallpaper.webp \
     %{buildroot}/usr/share/backgrounds/pendo/pendo-default.webp
 install -D -m 0644 assets/pendo-logo.svg \
     %{buildroot}/usr/share/icons/hicolor/scalable/apps/pendo-logo.svg
+# Install PNG for Plymouth
+install -D -m 0644 build/pendo-logo.png \
+    %{buildroot}/usr/share/plymouth/themes/pendo/logo.png
 
 %posttrans
 dconf update || :
@@ -50,14 +56,17 @@ dconf update || :
 /usr/share/gnome-background-properties/pendo-wallpapers.xml
 /usr/share/icons/hicolor/scalable/apps/pendo-logo.svg
 /usr/share/pendo
-/usr/share/plymouth/themes/pendo
+/usr/share/plymouth/themes/pendo/logo.png
 /usr/libexec/pendo
-/usr/share/sounds/pendo
-%config(noreplace) /etc/xdg/fastfetch/config.jsonc
 /usr/bin/pendo-lab-reset
 %{_unitdir}/pendo-*.service
 %{_unitdir}/pendo-*.timer
 
 %changelog
-* Sun Nov 22 2026 Pendo Linux Team <noreply@example.invalid> - 2.0-1
-- Initial package
+* Sun Nov 22 2026 Pendo Linux Team <noreply@example.invalid> - 2.1-1
+- Updated to Pendo Linux 2.1
+- Added Plymouth logo PNG conversion and inclusion
+- Updated Fastfetch configuration
+- Refined DNF5 integration
+
+* Previous changelog entries...

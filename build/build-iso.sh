@@ -30,9 +30,9 @@ livemedia-creator \
   --ks "$KS/flat-pendo-live.ks" \
   --no-virt --make-iso --iso-only \
   --project "Pendo Linux" --releasever "$PENDO_FEDORA" \
-  --volid "Pendo-2.0-x86_64" --iso-name "pendo-linux-2.0-x86_64.iso" \
+  --volid "Pendo-2.1-x86_64" --iso-name "pendo-linux-2.1-x86_64.iso" \
   --resultdir "$OUT" --tmp "$WORK/tmp" \
   --logfile "$ROOT/build/logs/livemedia-$STAMP.log"
 
-( cd "$OUT" && sha256sum pendo-linux-2.0-x86_64.iso | tee pendo-linux-2.0-x86_64.iso.sha256 )
-echo "ISO: $OUT/pendo-linux-2.0-x86_64.iso  (untested until booted in QEMU/KVM)"
+( cd "$OUT" && sha256sum pendo-linux-2.1-x86_64.iso | tee pendo-linux-2.1-x86_64.iso.sha256 )
+echo "ISO: $OUT/pendo-linux-2.1-x86_64.iso  (untested until booted in QEMU/KVM)"
