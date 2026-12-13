@@ -85,6 +85,11 @@ cp "$KS"/upstream/*.ks "$KS"/
 # duplicate / and the live transaction can run out of space.
 sed -i -E '/^[[:space:]]*part[[:space:]]+\/[[:space:]]/d' "$KS/fedora-live-base.ks"
 sed -i -E 's/^(part[[:space:]]+\/[[:space:]]+--size)[[:space:]]+8576[[:space:]]*$/\1 12288 --fstype ext4/' "$KS/fedora-live-workstation.ks"
+# Fedora 44's anaconda refuses the historical `rootpw --lock --iscrypted locked`
+# form: it tries to install the literal string as a crypt hash and aborts at
+# "Creating users". `rootpw --lock` is the canonical locked-root directive and
+# needs no password argument (pykickstart allows it since F8).
+sed -i -E 's/^[[:space:]]*rootpw[[:space:]].*$/rootpw --lock/' "$KS/fedora-live-base.ks"
 cp "$KSDIR"/pendo-live.ks "$KSDIR"/pendo-payload.ks "$KSDIR"/pendo-repo.ks "$KS"/
 ( cd "$KS" && ksflatten -v "F$PENDO_FEDORA" -c pendo-live.ks -o flat-pendo-live.ks && ksvalidator -v "F$PENDO_FEDORA" flat-pendo-live.ks )
 
