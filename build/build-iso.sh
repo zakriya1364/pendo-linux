@@ -78,6 +78,13 @@ fi
 echo "Using fedora-kickstarts $KSREF (commit $(git -C "$KS/upstream" rev-parse --short HEAD)) from $KSURL"
 
 cp "$KS"/upstream/*.ks "$KS"/
+# Fedora's live-workstation kickstart redefines the root partition that
+# fedora-live-base.ks already defines. Drop the base definition, increase the
+# workstation root to 12288 MiB (the full educational payload needs the room)
+# and make the filesystem type explicit. Without this, ksvalidator fails on the
+# duplicate / and the live transaction can run out of space.
+sed -i -E '/^[[:space:]]*part[[:space:]]+\/[[:space:]]/d' "$KS/fedora-live-base.ks"
+sed -i -E 's/^(part[[:space:]]+\/[[:space:]]+--size)[[:space:]]+8576[[:space:]]*$/\1 12288 --fstype ext4/' "$KS/fedora-live-workstation.ks"
 cp "$KSDIR"/pendo-live.ks "$KSDIR"/pendo-payload.ks "$KSDIR"/pendo-repo.ks "$KS"/
 ( cd "$KS" && ksflatten -v "F$PENDO_FEDORA" -c pendo-live.ks -o flat-pendo-live.ks && ksvalidator -v "F$PENDO_FEDORA" flat-pendo-live.ks )
 
