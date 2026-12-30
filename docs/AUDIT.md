@@ -58,8 +58,8 @@ Status values: **tested**, **implemented but untested**, **partial**, **not star
 |---|---|---|---|
 | Base OS | Fedora 44 GNOME live ISO in CI | tested | Run 49089217665; checksum verified |
 | Base OS | Fedora 45 base | partial | Fedora 45 repos, metalinks and COSMIC Spin ISO exist. CI preflight + RPM pass in Fedora 45 (run 52688019336). KIWI COSMIC-Live ISO build added; result tracked in STATUS.md |
-| Base OS | COSMIC desktop Spin base | partial | Pinned KIWI `COSMIC-Live` build script and VM boot test added; see STATUS.md for CI result |
-| Base OS | VM boot + install test | not started | No test job in CI |
+| Base OS | COSMIC desktop Spin base | partial | Pinned KIWI `COSMIC-Live` build script added; CI build result in STATUS.md. Boot test is manual on physical hardware |
+| Base OS | VM boot + install test | not started | Deferred by owner: manual physical-hardware test at the end; no VM/QEMU test in CI |
 | Identity | `/etc/os-release` Pendo identity | not started | No override; system reports Fedora |
 | Identity | Release/logo package replacement | not started | Not present |
 | Branding | Wallpaper + logo assets | partial | 960x720 (4:3) wallpaper, SVG logo |

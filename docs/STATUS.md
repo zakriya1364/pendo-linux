@@ -16,7 +16,7 @@ Last updated: 2026-12-30 (audit corrections applied; Phase 2 step 1: Fedora 45 C
 | Fedora 44 GNOME live ISO in CI | tested | Replace with Fedora 45 COSMIC via KIWI |
 | Fedora 45 base | partial | Preflight + RPM pass in Fedora 45 (run 52688019336). KIWI COSMIC-Live build added; CI result in verified runs below |
 | COSMIC desktop base | partial | Pinned Forge `f45` commit `daf3593`, `build/build-iso-kiwi.sh` profile `COSMIC-Live`; result in verified runs below |
-| VM boot and install test | partial | QEMU boot smoke test job + `build/test-iso-vm.sh` added; result in verified runs below. Install test not started |
+| VM boot and install test | not started | Deferred by owner: no VM/QEMU tests in CI. Manual boot/install test on physical hardware at the end. |
 | `/etc/os-release` Pendo identity | not started | Add `pendo-release` package (COSMIC based) |
 | Release/logo package replacement | not started | Build `pendo-release` |
 | GRUB theme and Pendo entries | not started | Design + package |

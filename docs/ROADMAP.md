@@ -10,9 +10,9 @@ Work proceeds in order. A phase ends only when its exit condition is shown.
 1. Replace the lorax/f43 kickstart path with Fedora's KIWI descriptions for Fedora 45 COSMIC (`COSMIC-Live` profile), pinned to a commit.
 2. Build in CI inside a Fedora 45 container and keep the ISO artifact.
 3. Add `pendo-release` package (COSMIC-based; `/etc/os-release` with `ID=pendo`, `ID_LIKE=fedora`, Fedora `VERSION_ID` preserved).
-4. Add QEMU boot + install smoke test to CI.
+4. Boot and install test is manual on physical hardware at the end (no VM/QEMU test in CI, per owner).
 5. Use Fedora default Btrfs layout for installed systems; add the pre-upgrade snapshot recovery proposal test.
-- Exit: clean CI build produces a Fedora 45 COSMIC ISO that boots to COSMIC in a VM.
+- Exit: clean CI build produces a Fedora 45 COSMIC ISO; owner boots and installs it on physical hardware.
 
 ## Phase 3 — Branding
 GRUB, Plymouth (script plugin language), cosmic-greeter/login, installer, COSMIC defaults via cosmic-config RON files, artwork.

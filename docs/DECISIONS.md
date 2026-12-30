@@ -16,6 +16,7 @@ Each decision records options, evidence, and reason. Revisit only with new evide
   - Fedora 45 COSMIC Spin ISO exists: `Fedora-COSMIC-Live-45-1.4.x86_64.iso`; `cosmic-session` F45 branch exists.
 - Decision: build the ISO from Fedora's KIWI descriptions, branch `f45` pinned to commit `daf359394913068f4fc18a8b7aafc404caeb8257`, profile `COSMIC-Live`, via `build/build-iso-kiwi.sh`. Refuse to build if the clone HEAD does not match the pin.
 - Reason: lorax/f43 cannot build Fedora 45 COSMIC; KIWI is Fedora's upstream tool for this image.
+- Note (2026-12-30, owner): no VM/QEMU boot tests in CI. Boot and install verification is manual on physical hardware at the end.
 
 ## D3. Fedora 45 and COSMIC only
 - Decision: target Fedora 45 with COSMIC only. No GNOME default. Fedora 45 release exists (ISOs on dl.fedoraproject.org; metalinks `fedora-45` and `updates-released-f45` return HTTP 200).
