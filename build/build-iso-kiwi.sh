@@ -33,7 +33,7 @@ echo "Using kiwi-descriptions $KIWI_BRANCH at pinned commit $ACTUAL"
 # Upstream kiwi-build wrapper passes --color-output, which the packaged
 # kiwi-ng in Fedora 45 rejects. Call kiwi-ng directly with the same ISO label
 # arguments the wrapper would generate.
-ISO_ARGS="$(python3 "$SRC/scripts/fedora-live-iso-label-generator" "$KIWI_FILE" "$KIWI_PROFILE" --output-kiwi-args)"
+ISO_ARGS="$(cd "$SRC" && python3 scripts/fedora-live-iso-label-generator "$KIWI_FILE" "$KIWI_PROFILE" --output-kiwi-args)"
 # shellcheck disable=SC2086
 STAMP="$(date +%Y%m%d-%H%M%S)"
 OUTDIR="$ROOT/build/out/$STAMP"
