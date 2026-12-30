@@ -53,3 +53,4 @@ Last updated: 2026-12-30 (audit corrections applied; Phase 2 step 1: Fedora 45 C
 - `49089217665` — last ISO build (Fedora 44 GNOME), success; kickstarts `f43` @ `d1bbfe1` from AlmaLinux mirror. <https://github.com/zakriya1364/pendo-linux/actions/runs/49089217665>
 - `52685150072` — preflight + RPM build passed after CI tool fix (Fedora 44). <https://github.com/zakriya1364/pendo-linux/actions/runs/52685150072>
 - `52688019336` — preflight + RPM passed in Fedora 45 after base bump (ISO job cancelled; kickstart not yet COSMIC). <https://github.com/zakriya1364/pendo-linux/actions/runs/52688019336>
+- `52690718354` — pinned KIWI COSMIC-Live ISO build succeeded in 24m21s on Fedora 45 container; commit `e66cc91`; artifact `pendo-linux-iso-kiwi` (ISO `pendo-linux-2.1-x86_64.iso`, volid `Fedora-CSMC-Live-45`). <https://github.com/zakriya1364/pendo-linux/actions/runs/52690718354>
