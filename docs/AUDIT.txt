@@ -21,6 +21,9 @@ Status values: **tested**, **implemented but untested**, **partial**, **not star
 - `build/inspect/` (vendored upstream kickstarts) and `usr/bin/__pycache__/` are excluded and left untracked.
 - The WIP branch must not be merged into `main` or `pendo-2.1-dev`.
 
+### Phase 2 started after corrections
+- `93da085` moved declared base and CI containers to Fedora 45; preflight + RPM build passed in run `52688019336` (<https://github.com/zakriya1364/pendo-linux/actions/runs/52688019336>). ISO payload is still the GNOME/f43 kickstart; the COSMIC KIWI switch is the next step.
+
 ### Proposed changes
 - Everything described in `docs/DECISIONS.md` and `docs/ROADMAP.md` is a proposal unless the status file says otherwise.
 

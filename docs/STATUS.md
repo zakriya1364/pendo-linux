@@ -3,7 +3,7 @@
 Read at the start of every session. Update after every step.
 Status values: tested, implemented but untested, partial, not started, blocked.
 
-Last updated: 2026-12-30 (audit corrections applied; Phase 2 started).
+Last updated: 2026-12-30 (audit corrections applied; Phase 2 step 1: Fedora 45 CI validation passed).
 
 ## Branch and work state
 - `main`: Pendo 2.0 baseline (Fedora 44 GNOME), kept stable.
@@ -14,8 +14,8 @@ Last updated: 2026-12-30 (audit corrections applied; Phase 2 started).
 | Feature | Status | Next step |
 |---|---|---|
 | Fedora 44 GNOME live ISO in CI | tested | Replace with Fedora 45 COSMIC via KIWI |
-| Fedora 45 base | not started | Fedora 45 repos and COSMIC Spin ISO exist; evaluate KIWI build in CI |
-| COSMIC desktop base | not started | Use `fedora-kiwi-descriptions` `COSMIC-Live` profile (rawhide/main `4aec82e`; no f45 branch yet) |
+| Fedora 45 base | partial | Preflight + RPM pass in Fedora 45 (`93da085`, run 52688019336); ISO kickstart still GNOME/f43 |
+| COSMIC desktop base | not started | Next: pin `fedora-kiwi-descriptions` `COSMIC-Live` profile (rawhide/main `4aec82e`; no f45 branch yet) |
 | VM boot and install test | not started | Add QEMU job to CI |
 | `/etc/os-release` Pendo identity | not started | Add `pendo-release` package (COSMIC based) |
 | Release/logo package replacement | not started | Build `pendo-release` |
@@ -51,4 +51,5 @@ Last updated: 2026-12-30 (audit corrections applied; Phase 2 started).
 
 ## Verified CI runs
 - `49089217665` — last ISO build (Fedora 44 GNOME), success; kickstarts `f43` @ `d1bbfe1` from AlmaLinux mirror. <https://github.com/zakriya1364/pendo-linux/actions/runs/49089217665>
-- `52685150072` — preflight + RPM build passed after CI tool fix. <https://github.com/zakriya1364/pendo-linux/actions/runs/52685150072>
+- `52685150072` — preflight + RPM build passed after CI tool fix (Fedora 44). <https://github.com/zakriya1364/pendo-linux/actions/runs/52685150072>
+- `52688019336` — preflight + RPM passed in Fedora 45 after base bump (ISO job cancelled; kickstart not yet COSMIC). <https://github.com/zakriya1364/pendo-linux/actions/runs/52688019336>
