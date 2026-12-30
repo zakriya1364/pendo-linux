@@ -3,7 +3,7 @@
 Read at the start of every session. Update after every step.
 Status values: tested, implemented but untested, partial, not started, blocked.
 
-Last updated: 2026-12-30 (audit corrections applied; Phase 2 step 1: Fedora 45 CI validation passed).
+Last updated: 2026-12-30 (audit corrections applied; Phase 2 step 1: Fedora 45 CI validation passed; pendo-release package added).
 
 ## Branch and work state
 - `main`: Pendo 2.0 baseline (Fedora 44 GNOME), kept stable.
@@ -17,8 +17,8 @@ Last updated: 2026-12-30 (audit corrections applied; Phase 2 step 1: Fedora 45 C
 | Fedora 45 base | partial | Preflight + RPM pass in Fedora 45 (run 52688019336). Pinned KIWI COSMIC-Live ISO build succeeded in run 52690718354. Boot test still manual |
 | COSMIC desktop base | implemented but untested | Pinned Forge `f45` commit `daf3593`; `build/build-iso-kiwi.sh` profile `COSMIC-Live` succeeded in CI run `52690718354`. Boot/install still manual on physical hardware |
 | VM boot and install test | not started | Deferred by owner: no VM/QEMU tests in CI. Manual boot/install test on physical hardware at the end. |
-| `/etc/os-release` Pendo identity | not started | Add `pendo-release` package (COSMIC based) |
-| Release/logo package replacement | not started | Build `pendo-release` |
+| `/etc/os-release` Pendo identity | implemented but untested | `packages/pendo-release` added; builds in CI via `build/build-rpm.sh`; integration into image/installer pending |
+| Release/logo package replacement | partial | `pendo-release` package created; not yet installed in image |
 | GRUB theme and Pendo entries | not started | Design + package |
 | Plymouth theme | partial | Rewrite `pendo.script` in script-plugin language; select in initramfs |
 | COSMIC desktop defaults | not started | Use cosmic-config RON files in `/usr/share/cosmic/...`, not dconf |

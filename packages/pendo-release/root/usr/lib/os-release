@@ -1,0 +1,11 @@
+NAME="Pendo Linux"
+VERSION="2.1 (Cosmic)"
+ID=pendo
+ID_LIKE="fedora"
+VERSION_ID="45"
+VARIANT="Cosmic Desktop"
+VARIANT_ID=cosmic
+PRETTY_NAME="Pendo Linux 2.1 (Cosmic)"
+ANSI_COLOR="0;34"
+LOGO=pendo-logo
+CPE_NAME="cpe:/o:pendo:pendo_linux:45"

@@ -24,6 +24,7 @@ jobs:
         run: |
           set -euo pipefail
           test -f packages/pendo-defaults/pendo-defaults.spec
+          test -f packages/pendo-release/pendo-release.spec
           test -f installer/kickstart/pendo-live.ks
           test -f installer/kickstart/pendo-payload.ks
           test -f build/build-rpm.sh

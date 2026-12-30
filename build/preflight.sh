@@ -34,6 +34,7 @@ if command -v dnf >/dev/null && [ -r /etc/fedora-release ]; then
   missing=0
   while read -r p; do
     [ "$p" = pendo-defaults ] && continue          # built locally by build-rpm.sh
+    [ "$p" = pendo-release ] && continue          # built locally by build-rpm.sh
     if ! dnf -q repoquery --releasever="$PENDO_FEDORA" --available --whatprovides "$p" 2>/dev/null | grep -q .; then
       echo "  MISSING: $p"; missing=1
     fi
