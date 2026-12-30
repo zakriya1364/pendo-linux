@@ -6,6 +6,7 @@
 set -euo pipefail
 ISO="${1:?usage: $0 <iso> [timeout-seconds]}"
 LIMIT="${2:-1500}"
+VOLID="${PENDO_ISO_VOLID:-Fedora-CSMC-Live-45}"
 LOG="${PENDO_VM_LOG:-$PWD/vm-boot.log}"
 [ -f "$ISO" ] || { echo "No ISO: $ISO" >&2; exit 1; }
 for c in qemu-system-x86_64 xorriso; do
@@ -22,7 +23,7 @@ ACCEL="tcg"
 qemu-system-x86_64 \
   -machine q35 -m 3072 -smp 2 -accel "$ACCEL" \
   -kernel "$T/vmlinuz" -initrd "$T/initrd.img" \
-  -append "root=live:CDLABEL=Fedora_Linux rd.live.image console=ttyS0 systemd.show_status=1 quiet" \
+  -append "root=live:CDLABEL=$VOLID rd.live.image console=ttyS0 systemd.show_status=1 quiet" \
   -drive file="$ISO",media=cdrom,readonly=on -boot d \
   -display none -serial file:"$LOG" -no-reboot -monitor none &
 QPID=$!
