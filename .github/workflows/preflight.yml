@@ -15,7 +15,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install build tools
         run: |
-          dnf -y install pykickstart shellcheck rpm-build createrepo_c tar python3
+          dnf -y install pykickstart shellcheck rpm-build createrepo_c tar python3 systemd-rpm-macros ImageMagick librsvg2-tools
       - name: Run preflight
         run: |
           chmod +x build/*.sh
@@ -32,7 +32,8 @@ jobs:
   iso:
     name: Build live ISO (manual, Fedora host required)
     runs-on: ubuntu-latest
-    if: github.event_name == 'workflow_dispatch'
+    needs: preflight
+    if: github.event_name == 'workflow_dispatch' && success()
     container:
       image: fedora:44
       options: --privileged
@@ -40,7 +41,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install ISO build tools
         run: |
-          dnf -y install lorax-lmc-novirt pykickstart git rpm-build createrepo_c
+          dnf -y install lorax-lmc-novirt pykickstart git rpm-build createrepo_c systemd-rpm-macros ImageMagick librsvg2-tools xorriso isomd5sum
       - name: Run preflight
         run: PENDO_CONFIRM=yes PENDO_FEDORA=44 ./build/preflight.sh || true
       - name: Build ISO
