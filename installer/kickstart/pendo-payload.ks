@@ -99,6 +99,8 @@ jq
 
 # --- Pendo's own configuration package (built by build/build-rpm.sh) -------------
 pendo-defaults
+# --- Pendo release identity (replaces fedora-release*; built by build/build-rpm.sh) ---
+pendo-release
 
 # --- Removals ---------------------------------------------------------------------
 -gnome-tour

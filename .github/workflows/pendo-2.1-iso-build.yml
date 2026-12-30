@@ -86,9 +86,16 @@ jobs:
       - name: Inspect RPM contents
         run: |
           ls -l build/repo/*.rpm
-          rpm -qip build/repo/pendo-defaults-*.rpm
-          echo "--- packaged files ---"
-          rpm -qlp build/repo/pendo-defaults-*.rpm
+          for r in build/repo/pendo-defaults-*.rpm build/repo/pendo-release-*.rpm; do
+            echo "===== $r ====="
+            rpm -qip "$r"
+            echo "--- packaged files ---"
+            rpm -qlp "$r"
+            echo "--- provides ---"
+            rpm -qp --provides "$r"
+            echo "--- requires ---"
+            rpm -qp --requires "$r"
+          done
 
       - name: Upload RPM build log
         if: always()
