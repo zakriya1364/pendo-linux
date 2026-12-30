@@ -74,3 +74,23 @@ Each decision records options, evidence, and reason. Revisit only with new evide
 ## D11. Secrets and CI
 - Decision: never commit secrets; `GITHUB_TOKEN` only with minimal permissions; release signing keys only with owner approval.
 - Note: CI runs in Fedora containers as root; `build-iso.sh` requires root inside the disposable container. The earlier "non-root build" claim was wrong.
+
+## D12. Pendo release identity package (pendo-release)
+- Status: implemented but untested (RPM build and install unverified locally).
+- Package: `packages/pendo-release` (spec + root tree). Ships `/usr/lib/os-release` (ID=pendo, ID_LIKE=fedora, VERSION_ID="45") plus `/etc/os-release`, `/etc/fedora-release`, `/etc/redhat-release`, `/etc/system-release`.
+- Evidence (static, 2026-12-30):
+  - Tarball layout matches `%autosetup -n %{name}-%{version}` (`pendo-release-2.1/` with `root/`).
+  - `/etc/os-release` symlink target `../usr/lib/os-release` resolves to `/usr/lib/os-release`.
+  - `/etc/redhat-release` and `/etc/system-release` symlink to `fedora-release`.
+  - `VERSION_ID="45"` is quoted in `/usr/lib/os-release`; Fedora's own value is unquoted `45`. Both are valid os-release syntax.
+- Fedora file owners found (Fedora 45 `fedora-release` spec, branch f45):
+  - `fedora-release-common` owns `/etc/os-release`, `/etc/fedora-release`, `/etc/redhat-release`, `/etc/system-release`, `/etc/system-release-cpe`, `/usr/lib/fedora-release`, `/usr/lib/system-release-cpe`.
+  - `fedora-release-identity-*` (including `identity-cosmic`) owns `/usr/lib/os-release` via `RemovePathPostfixes`.
+  - Fedora variant bases (e.g. `fedora-release-cosmic`) provide `fedora-release`, `fedora-release-variant`, `system-release`, `system-release(%{version})` and require `fedora-release-common`.
+- Correction made: original spec had self-conflicts (`Conflicts: fedora-release` while `Provides: fedora-release = 45`; same for `fedora-release-cosmic`). Those Conflicts lines were removed. Added `Provides: system-release(45)`, `fedora-release-variant = 45`, `fedora-release-identity = 45`. Added `Conflicts`/`Obsoletes` for `fedora-release-common` and the `fedora-release-identity*` packages that own the conflicting files.
+- `system-release(releasever)` is NOT provided by pendo-release. Upstream Fedora only provides `system-release(releasever)` on Rawhide; stable Fedora 45 does not. Pendo follows upstream and relies on `VERSION_ID="45"` for DNF `$releasever`.
+- Owner decisions still needed:
+  - License tag stays `LicenseRef-Pendo` (no license chosen).
+  - Changelog identity stays the placeholder `Pendo Linux Team <noreply@example.invalid>` (no maintainer identity chosen).
+  - Whether obsoleting `fedora-release-common` (and thus dropping its presets, issue files, swidtag and macros) is acceptable, or whether pendo-release should instead ship those files.
+- Integration: `pendo-release` is now listed in `installer/kickstart/pendo-payload.ks`. It is not yet in the KIWI COSMIC path (`build/build-iso-kiwi.sh`); that needs a repo injection/package replacement step.

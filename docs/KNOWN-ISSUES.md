@@ -19,7 +19,7 @@ Do not close an item only because its documentation changed.
 
 ## Medium
 11. Plymouth theme is never selected as the initramfs theme; `pendo.script` uses a Python `plymouth.*` API the script plugin does not provide.
-12. No `/etc/os-release` branding, no release/logo package replacement, no GRUB theme, no installer branding.
+12. `/etc/os-release` branding and a `pendo-release` package now exist (implemented but untested); GRUB theme and installer branding still absent. `pendo-release` now conflicts with/obsoletes the Fedora release file owners, but removing `fedora-release-common` may drop presets, issue files, swidtag and macros; verify in a built ISO.
 13. No `LICENSE` file in any repo; artwork and audio provenance unverified.
 14. Reports (`2.1-README.md`, preparation report) claim features absent from the tree.
 15. Stray duplicate workflow `.pendingo/.github/workflows/pendo-2.1-iso-build.yml` outside git; invalid API usage. pagure.io is retired; its kiwi-descriptions copy is stale and not used.
@@ -27,6 +27,9 @@ Do not close an item only because its documentation changed.
 17. Shared-computer privacy and session isolation not implemented.
 18. Generated/vendored files (`usr/bin/__pycache__/`, `build/inspect/`) remain untracked in the working tree.
 19. `system-upgrade` has no rollback; recovery method (Btrfs pre-upgrade snapshot of root plus /boot, EFI and /home backups, then restore a writable copy of the snapshot) is proposed but not tested. Status: not started until a failed upgrade is recovered in a VM.
+
+## Medium
+23. `pendo-release` RPM has not been built or install-tested locally (no `rpmbuild`, `dnf`, or container runtime in this environment). Static checks only: tarball layout, symlink targets, spec fields, bash syntax. CI (Fedora 45) must validate metadata, file list, dependencies, repo metadata and an install dry run.
 
 ## Low
 20. CI containers run as root; artifacts are not GPG signed or provenance-checked.
