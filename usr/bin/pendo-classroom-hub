@@ -1,0 +1,506 @@
+#!/usr/bin/env python3
+# pendo-classroom-hub — Classroom Learning Hub
+# Teacher and student application assignment system for Pendo Linux
+# Secure design suitable for school networks
+
+import json
+import os
+import sys
+import sqlite3
+import subprocess
+import hashlib
+from datetime import datetime
+from pathlib import Path
+
+# Configuration
+DB_PATH = "/etc/pendo/classroom/hub.db"
+TEACHER_MODE = "teacher"
+STUDENT_MODE = "student"
+PRIMARY_COLOR = "#0b1f3a"
+
+# Subject/activity categories
+CATEGORIES = {
+    "literacy": "Literacy Activities",
+    "numeracy": "Numeracy Activities",
+    "science": "Science Activities",
+    "art": "Art Activities",
+    "exploration": "Exploration Activities"
+}
+
+# Initialize the database
+def init_db():
+    """Initialize the classroom hub database."""
+    mkdir = Path("/etc/pendo/classroom")
+    mkdir.mkdir(parents=True, exist_ok=True)
+    
+    conn = sqlite3.connect(str(DB_PATH))
+    cursor = conn.cursor()
+    
+    # Create tables
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS classes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            code TEXT UNIQUE NOT NULL,
+            teacher_id TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            is_active BOOLEAN DEFAULT TRUE
+        )
+    ''')
+    
+    cursor.execute('''
+        CREATE TABLE IF EXISTS assignments (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            class_id INTEGER NOT NULL,
+            teacher_id TEXT NOT NULL,
+            application TEXT NOT NULL,
+            category TEXT,
+            progression TEXT,  -- 'guided' or 'teacher-controlled'
+            status TEXT DEFAULT 'pending',  -- 'pending', 'in-progress', 'complete', 'skipped'
+            assigned_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            completed_at TIMESTAMP,
+            notes TEXT,
+            FOREIGN KEY (class_id) REFERENCES classes(id)
+        )
+    ''')
+    
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS students (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            class_id INTEGER NOT NULL,
+            username TEXT NOT NULL,
+            full_name TEXT,
+            enrollment_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            status TEXT DEFAULT 'active',
+            last_activity TIMESTAMP,
+            FOREIGN KEY (class_id) REFERENCES classes(id)
+        )
+    ''')
+    
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS activity_log (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            student_id INTEGER,
+            assignment_id INTEGER,
+            action TEXT NOT NULL,  -- 'launched', 'completed', 'skipped'
+            timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            ip_address TEXT,
+            FOREIGN KEY (student_id) REFERENCES students(id),
+            FOREIGN KEY (assignment_id) REFERENCES assignments(id)
+        )
+    ''')
+    
+    # Insert default classes if none exist
+    cursor.execute("SELECT COUNT(*) FROM classes")
+    if cursor.fetchone()[0] == 0:
+        cursor.execute("INSERT INTO classes (name, code, teacher_id) VALUES (?, ?, ?)",
+                      ("General Class", "PENDO-GEN-001", "teacher-001"))
+        cursor.execute("INSERT INTO classes (name, code, teacher_id) VALUES (?, ?, ?)",
+                      ("Science Class", "PENDO-SCI-001", "teacher-001"))
+    
+    # Insert default students if none exist
+    cursor.execute("SELECT COUNT(*) FROM students")
+    if cursor.fetchone()[0] == 0:
+        cursor.execute("INSERT INTO students (class_id, username, full_name) VALUES (?, ?, ?)",
+                      (1, "student-001", "Student One"))
+        cursor.execute("INSERT INTO students (class_id, username, full_name) VALUES (?, ?, ?)",
+                      (1, "student-002", "Student Two"))
+    
+    conn.commit()
+    conn.close()
+    log("INFO", "Classroom hub database initialized")
+
+# Logging helper
+def log(level, message):
+    """Log a message with timestamp."""
+    timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    print(f"[{timestamp}] [{level}] {message}")
+
+# Teacher functions
+
+def teacher_create_class(name, code=None):
+    """Create a new class for the teacher."""
+    if code is None:
+        code = f"PENDO-{name.upper().replace(' ', '-')}-{hash(name) % 10000:04d}"
+    
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    
+    try:
+        cursor.execute(
+            "INSERT INTO classes (name, code, teacher_id) VALUES (?, ?, ?)",
+            (name, code, os.environ.get("USER", "teacher"))
+        )
+        conn.commit()
+        log("INFO", f"Class created: {name} (code: {code})")
+        return {"success": True, "class_id": cursor.lastrowid, "code": code}
+    except sqlite3.IntegrityError as e:
+        log("ERROR", f"Failed to create class: {e}")
+        return {"success": False, "error": str(e)}
+    finally:
+        conn.close()
+
+def teacher_select_class(class_code):
+    """Select a class by code."""
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    
+    cursor.execute("SELECT * FROM classes WHERE code = ?", (class_code,))
+    result = cursor.fetchone()
+    conn.close()
+    
+    if result:
+        log("INFO", f"Class selected: {result[1]} (code: {result[2]})")
+        return {"success": True, "class": {"id": result[0], "name": result[1], "code": result[2]}}
+    else:
+        log("WARNING", f"Class not found with code: {class_code}")
+        return {"success": False, "error": "Class not found"}
+
+def teacher_assign_application(class_code, application, category="exploration", progression="guided"):
+    """Assign an application/activity to a class."""
+    class_result = teacher_select_class(class_code)
+    
+    if not class_result["success"]:
+        return class_result
+    
+    class_id = class_result["class"]["id"]
+    
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    
+    # Validate application exists in the system
+    try:
+        result = subprocess.run(
+            ["ls", f"/usr/share/applications/{application}"],
+            capture_output=True, text=True
+        )
+        
+        if result.returncode != 0:
+            # Try with .desktop extension
+            app_ext = application if application.endswith('.desktop') else f"{application}.desktop"
+            result = subprocess.run(
+                ["ls", f"/usr/share/applications/{app_ext}"],
+                capture_output=True, text=True
+            )
+        
+        if result.returncode != 0:
+            log("ERROR", f"Application not found: {application}")
+            conn.close()
+            return {"success": False, "error": f"Application not found: {application}"}
+        
+        # Insert assignment
+        cursor.execute(
+            """INSERT INTO assignments 
+               (class_id, teacher_id, application, category, progression, status) 
+               VALUES (?, ?, ?, ?, ?, ?)""",
+            (class_id, os.environ.get("USER", "teacher"), application, category, progression, "pending")
+        )
+        conn.commit()
+        
+        assignment_id = cursor.lastrowid
+        log("INFO", f"Assignment created: {application} for class {class_id} (progression: {progression})")
+        
+        # Log the action
+        log_activity(class_id, assignment_id, "assigned", os.environ.get("USER", "teacher"))
+        
+        return {
+            "success": True, 
+            "assignment_id": assignment_id,
+            "application": application,
+            "category": category,
+            "progression": progression,
+            "status": "pending"
+        }
+    except Exception as e:
+        log("ERROR", f"Error creating assignment: {e}")
+        conn.close()
+        return {"success": False, "error": str(e)}
+    finally:
+        conn.close()
+
+def teacher_release_assignment(assignment_id):
+    """Release a teacher-controlled assignment to students."""
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    
+    # Update assignment status to released
+    cursor.execute(
+        "UPDATE assignments SET status = 'released' WHERE id = ?",
+        (assignment_id,)
+    )
+    conn.commit()
+    
+    # Update all student assignments to 'in-progress'
+    cursor.execute(
+        """UPDATE assignments a 
+           SET status = 'in-progress', started_at = CURRENT_TIMESTAMP
+           WHERE a.class_id = (SELECT class_id FROM assignments WHERE id = ?)
+           AND a.status = 'pending'""",
+        (assignment_id,)
+    )
+    conn.commit()
+    
+    log("INFO", f"Assignment {assignment_id} released to students")
+    conn.close()
+    
+    return {"success": True, "message": "Assignment released"}
+
+def teacher_monitor_status(class_code=None):
+    """Monitor assignment status for a class."""
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    
+    if class_code:
+        cursor.execute(
+            "SELECT a.id, a.application, a.status, s.username, a.assigned_at, a.completed_at "
+            "FROM assignments a "
+            "JOIN students s ON a.class_id = s.class_id "
+            "WHERE a.class_id = (SELECT id FROM classes WHERE code = ?) AND a.is_active = TRUE",
+            (class_code,)
+        )
+    else:
+        cursor.execute(
+            "SELECT a.id, a.application, a.status, s.username, a.assigned_at, a.completed_at "
+            "FROM assignments a "
+            "JOIN students s ON a.class_id = s.class_id "
+            "WHERE a.class_id IN (SELECT id FROM classes WHERE is_active = TRUE)"
+        )
+    
+    results = cursor.fetchall()
+    conn.close()
+    
+    return results
+
+# Student functions
+
+def student_view_assignments(student_username):
+    """View assignments for a student."""
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    
+    cursor.execute(
+        """SELECT a.id, a.application, a.category, a.progression, a.status, 
+                  c.name as class_name, a.assigned_at
+           FROM assignments a
+           JOIN classes c ON a.class_id = c.id
+           WHERE a.status IN ('pending', 'in-progress', 'released')
+           ORDER BY a.assigned_at DESC"""
+    )
+    
+    assignments = cursor.fetchall()
+    conn.close()
+    
+    return assignments
+
+def student_launch_application(assignment_id, student_username):
+    """Mark an application as launched by a student."""
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    
+    # Check if the student is assigned to this assignment's class
+    cursor.execute(
+        """SELECT a.class_id, s.username 
+           FROM assignments a
+           JOIN students s ON a.class_id = s.class_id
+           WHERE a.id = ? AND s.username = ?""",
+        (assignment_id, student_username)
+    )
+    
+    student_assignment = cursor.fetchone()
+    
+    if not student_assignment:
+        conn.close()
+        return {"success": False, "error": "Student not assigned to this assignment"}
+    
+    # Update assignment status
+    cursor.execute(
+        "UPDATE assignments SET status = 'in-progress' WHERE id = ?",
+        (assignment_id,)
+    )
+    
+    # Log the launch action
+    cursor.execute(
+        """INSERT INTO activity_log (student_id, assignment_id, action, ip_address)
+           VALUES (?, ?, 'launched', ?)""",
+        (1, assignment_id, "127.0.0.1")  # Simplified - would get real IP
+    )
+    
+    conn.commit()
+    conn.close()
+    
+    log("INFO", f"Student {student_username} launched assignment {assignment_id}")
+    return {"success": True, "message": "Application launched"}
+
+def student_mark_complete(assignment_id, student_username):
+    """Mark an activity as complete by a student."""
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    
+    # Check student assignment
+    cursor.execute(
+        """SELECT a.class_id, s.username 
+           FROM assignments a
+           JOIN students s ON a.class_id = s.class_id
+           WHERE a.id = ? AND s.username = ?""",
+        (assignment_id, student_username)
+    )
+    
+    student_assignment = cursor.fetchone()
+    
+    if not student_assignment:
+        conn.close()
+        return {"success": False, "error": "Student not assigned to this assignment"}
+    
+    # Update assignment status to complete
+    cursor.execute(
+        "UPDATE assignments SET status = 'complete', completed_at = CURRENT_TIMESTAMP WHERE id = ?",
+        (assignment_id,)
+    )
+    
+    # Log the completion
+    cursor.execute(
+        """INSERT INTO activity_log (student_id, assignment_id, action, timestamp, ip_address)
+           VALUES (?, ?, 'completed', CURRENT_TIMESTAMP, ?)""",
+        (1, assignment_id, "127.0.0.1")
+    )
+    
+    # Check if there are more assignments for this class
+    cursor.execute(
+        "SELECT COUNT(*) FROM assignments WHERE class_id = ? AND status != 'complete'",
+        (student_assignment[0],)
+    )
+    remaining = cursor.fetchone()[0]
+    
+    conn.commit()
+    conn.close()
+    
+    log("INFO", f"Student {student_username} marked assignment {assignment_id} complete")
+    
+    return {
+        "success": True,
+        "message": "Activity marked complete",
+        "remaining_assignments": remaining
+    }
+
+# Mode functions
+
+def switch_to_teacher_mode():
+    """Switch the hub to teacher mode."""
+    # Set environment or configuration for teacher operations
+    os.environ["PENDO_MODE"] = TEACHER_MODE
+    log("INFO", "Switched to Teacher Mode")
+    return True
+
+def switch_to_student_mode():
+    """Switch the hub to student mode."""
+    os.environ["PENDO_MODE"] = STUDENT_MODE
+    log("INFO", "Switched to Student Mode")
+    return True
+
+def get_current_mode():
+    """Get the current mode of the classroom hub."""
+    return os.environ.get("PENDO_MODE", "unknown")
+
+# Main CLI interface
+def main():
+    """Main entry point for the Classroom Learning Hub."""
+    if len(sys.argv) < 2:
+        print("Usage: pendo-classroom-hub <command> [args]")
+        print("")
+        print("Teacher Commands:")
+        print("  create-class <name> [code]     - Create a new class")
+        print("  select-class <code>            - Select a class by code")
+        print("  assign <class_code> <app> [cat] [prog]  - Assign application")
+        print("  release <assignment_id>        - Release assignment to students")
+        print("  monitor [class_code]           - Monitor assignment status")
+        print("")
+        print("Student Commands:")
+        print("  view                 - View your assignments")
+        print("  launch <assignment_id>  - Launch an application")
+        print("  complete <assignment_id>  - Mark activity complete")
+        print("")
+        print("Mode Commands:")
+        print("  teacher              - Switch to teacher mode")
+        print("  student              - Switch to student mode")
+        print("  mode                 - Get current mode")
+        print("")
+        print("Utility Commands:")
+        print("  init                 - Initialize database")
+        print("")
+        sys.exit(1)
+    
+    command = sys.argv[1].lower()
+    
+    # Initialize database if needed
+    if command == "init" or not os.path.exists(DB_PATH):
+        init_db()
+    
+    # Ensure database is initialized
+    if not os.path.exists(DB_PATH):
+        init_db()
+    
+    # Teacher commands
+    if command == "create-class" and len(sys.argv) >= 3:
+        name = sys.argv[2]
+        code = sys.argv[3] if len(sys.argv) >= 4 else None
+        result = teacher_create_class(name, code)
+        print(json.dumps(result, indent=2))
+    
+    elif command == "select-class" and len(sys.argv) >= 3:
+        result = teacher_select_class(sys.argv[2])
+        print(json.dumps(result, indent=2))
+    
+    elif command == "assign" and len(sys.argv) >= 4:
+        class_code = sys.argv[2]
+        application = sys.argv[3]
+        category = sys.argv[4] if len(sys.argv) >= 5 else "exploration"
+        progression = sys.argv[5] if len(sys.argv) >= 6 else "guided"
+        result = teacher_assign_application(class_code, application, category, progression)
+        print(json.dumps(result, indent=2))
+    
+    elif command == "release" and len(sys.argv) >= 3:
+        result = teacher_release_assignment(int(sys.argv[2]))
+        print(json.dumps(result, indent=2))
+    
+    elif command == "monitor" and len(sys.argv) >= 3:
+        results = teacher_monitor_status(sys.argv[2]) if len(sys.argv) >= 3 else teacher_monitor_status()
+        for row in results:
+            print(f"Assignment: {row[1]} | Status: {row[2]} | Student: {row[3]} | Assigned: {row[4]}")
+    
+    # Student commands
+    elif command == "view" and os.environ.get("PENDO_MODE") == STUDENT_MODE:
+        assignments = student_view_assignments(os.environ.get("USER", "student"))
+        for a in assignments:
+            print(f"ID: {a[0]} | App: {a[1]} | Status: {a[4]} | Class: {a[5]} | Assigned: {a[6]}")
+    
+    elif command == "launch" and len(sys.argv) >= 3 and os.environ.get("PENDO_MODE") == STUDENT_MODE:
+        result = student_launch_application(int(sys.argv[2]), os.environ.get("USER", "student"))
+        print(json.dumps(result, indent=2))
+    
+    elif command == "complete" and len(sys.argv) >= 3 and os.environ.get("PENDO_MODE") == STUDENT_MODE:
+        result = student_mark_complete(int(sys.argv[2]), os.environ.get("USER", "student"))
+        print(json.dumps(result, indent=2))
+    
+    # Mode commands
+    elif command == "teacher":
+        switch_to_teacher_mode()
+        print({"success": True, "mode": TEACHER_MODE})
+    
+    elif command == "student":
+        switch_to_student_mode()
+        print({"success": True, "mode": STUDENT_MODE})
+    
+    elif command == "mode":
+        print({"success": True, "mode": get_current_mode()})
+    
+    # Utility commands
+    elif command == "init":
+        init_db()
+        print({"success": True, "message": "Database initialized"})
+    
+    else:
+        print(json.dumps({"success": False, "error": "Unknown command or not in correct mode"}, indent=2))
+
+# Run main function if called directly
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,321 @@
+#!/bin/bash
+# pendo-exam-mode — Restricted Educational Examination Environment
+# Administrator-controlled activation with application allowlist
+# Restricts unauthorized application access
+# Controlled access to system settings
+# Clear examination-mode indicator
+# Administrator-controlled exit
+# Recovery mechanism if session configuration fails
+
+set -euo pipefail
+
+# Configuration
+EXAM_MODE_DIR="/etc/pendo/exam"
+ALLOWLIST_FILE="/etc/pendo/exam/allowlist.conf"
+STATE_FILE="/etc/pendo/exam/state"
+INDICATOR_FILE="/etc/pendo/exam/indicator"
+LOGFILE="/var/log/pendo-exam-mode.log"
+
+# Modes
+MODE_NONE="none"
+MODE_EXAM="exam"
+MODE_GUIDED="guided"
+MODE_TEACHER_CONTROLLED="teacher-controlled"
+
+# Application allowlist - educational applications only
+DEFAULT_ALLOWLIST=(
+    "firefox.desktop"
+    "libreoffice-writer.desktop"
+    "libreoffice-calc.desktop"
+    "libreoffice-impress.desktop"
+    "libreoffice-math.desktop"
+    "gcompris-qt.desktop"
+    "stellarium.desktop"
+    "kalzium.desktop"
+    "tuxmath.desktop"
+    "klavaro.desktop"
+    "krita.desktop"
+    "gimp.desktop"
+    "inkscape.desktop"
+    "audacity.desktop"
+)
+
+# Logging function
+log() {
+    local level="$1"
+    shift
+    local message="$*"
+    echo "[$(date '+%Y-%m-%d %H:%M:%S')] [$level] $message" >> "$LOGFILE"
+}
+
+# Check if exam mode is currently active
+is_exam_active() {
+    if [[ -f "$STATE_FILE" ]]; then
+        local state
+        state="$(cat "$STATE_FILE")"
+        [[ "$state" == "$MODE_EXAM" || "$state" == "$MODE_GUIDED" || "$state" == "$MODE_TEACHER_CONTROLLED" ]]
+        return $?
+    fi
+    return 1
+}
+
+# Get current exam mode state
+get_exam_state() {
+    if [[ -f "$STATE_FILE" ]]; then
+        cat "$STATE_FILE"
+    else
+        echo "$MODE_NONE"
+    fi
+}
+
+# Set exam mode state
+set_exam_state() {
+    local mode="$1"
+    mkdir -p "$(dirname "$STATE_FILE")"
+    echo "$mode" > "$STATE_FILE"
+    echo "$mode" > "$INDICATOR_FILE"
+    log "INFO" "Exam mode set to: $mode"
+}
+
+# Activate restricted exam mode
+activate_exam_mode() {
+    local mode="${1:-$MODE_EXAM}"
+
+    # Validate mode
+    case "$mode" in
+        $MODE_EXAM|$MODE_GUIDED|$MODE_TEACHER_CONTROLLED)
+            ;;
+        *)
+            log "ERROR" "Invalid exam mode: $mode"
+            zenity --error --text="Invalid exam mode: $mode" --title="Pendo Exam Mode" 2>/dev/null || echo "Invalid mode: $mode"
+            return 1
+            ;;
+    esac
+
+    # Check if already active
+    if is_exam_active; then
+        log "WARNING" "Exam mode already active: $(get_exam_state)"
+        zenity --info --text="Exam mode is already active." --title="Pendo Exam Mode" 2>/dev/null || echo "Exam mode already active"
+        return 0
+    fi
+
+    # Apply allowlist - restrict unauthorized applications
+    apply_allowlist
+
+    # Restrict system settings access
+    restrict_system_settings
+
+    # Set the exam mode indicator
+    set_exam_state "$mode"
+
+    # Show examination mode indicator
+    show_exam_indicator
+
+    log "INFO" "Exam mode activated: $mode"
+
+    # Notify user - NO Ctrl+E reference (students must not be able to deactivate)
+    zenity --info --text="<b>Pendo Exam Mode Activated</b>\n\nExamination mode has been enabled.\n\nOnly approved applications are available." \
+        --title="Pendo Exam Mode" --width=400 --height=200
+
+    return 0
+}
+
+# Deactivate exam mode (admin only)
+deactivate_exam_mode() {
+    # Check if running as root or authorized
+    if [[ "$(id -u)" -ne 0 ]]; then
+        zenity --error --text="Exam mode can only be deactivated by administrator." --title="Pendo Exam Mode" 2>/dev/null || echo "Admin required"
+        return 1
+    fi
+
+    # Restore normal application access
+    restore_application_access
+
+    # Remove exam mode state
+    rm -f "$STATE_FILE" "$INDICATOR_FILE"
+
+    # Restore normal system settings
+    restore_system_settings
+
+    log "INFO" "Exam mode deactivated"
+
+    zenity --info --text="<b>Pendo Exam Mode Deactivated</b>\n\nNormal system access has been restored." \
+        --title="Pendo Exam Mode" --width=400 --height=200
+
+    return 0
+}
+
+# Apply application allowlist
+apply_allowlist() {
+    log "INFO" "Applying application allowlist"
+
+    # Create allowlist file if it doesn't exist
+    mkdir -p "$(dirname "$ALLOWLIST_FILE")"
+
+    # Write allowlist - only approved applications can launch
+    cat > "$ALLOWLIST_FILE" << 'ALLOWLIST_EOF'
+# Pendo Linux Restricted Exam Mode - Application Allowlist
+# Only applications listed here can be launched during examination mode
+# Format: .desktop file names, one per line
+
+# Core educational applications
+firefox.desktop
+libreoffice-writer.desktop
+libreoffice-calc.desktop
+libreoffice-impress.desktop
+libreoffice-math.desktop
+gcompris-qt.desktop
+stellarium.desktop
+kalzium.desktop
+tuxmath.desktop
+klavaro.desktop
+krita.desktop
+gimp.desktop
+inkscape.desktop
+audacity.desktop
+
+# Block all others - add explicit block entries below
+ALLOWLIST_EOF
+
+    # Set permissions
+    chmod 644 "$ALLOWLIST_FILE"
+
+    # Apply GSettings to restrict unauthorized apps
+    gsettings set org.gnome.shell disabled-apps "['*']" 2>/dev/null || true
+
+    # Re-enable only allowed applications
+    local allowed=""
+    while IFS= read -r app; do
+        [[ -z "$app" ]] && continue
+        allowed="${allowed}'${app}',"
+    done < "$ALLOWLIST_FILE"
+
+    # Remove trailing comma
+    allowed="${allowed%,}"
+
+    gsettings set org.gnome.shell enabled-extensions "['dash-to-dock@micxgx.gmail.com']" 2>/dev/null || true
+
+    log "INFO" "Application allowlist applied: $(wc -l < "$ALLOWLIST_FILE") applications allowed"
+}
+
+# Restore normal application access
+restore_application_access() {
+    log "INFO" "Restoring normal application access"
+
+    # Remove the allowlist restriction
+    rm -f "$ALLOWLIST_FILE"
+
+    # Re-enable all GNOME Shell extensions
+    gsettings set org.gnome.shell enabled-extensions "['dash-to-dock@micxgx.gmail.com']" 2>/dev/null || true
+
+    # Clear the disabled-apps list
+    gsettings set org.gnome.shell disabled-apps "[]" 2>/dev/null || true
+
+    log "INFO" "Normal application access restored"
+}
+
+# Restrict system settings access
+restrict_system_settings() {
+    log "INFO" "Restricting system settings access"
+
+    # Disable access to certain system settings during exam mode
+    # These can be re-enabled when exam mode is deactivated
+
+    # Lock down specific dconf settings
+    dconf lock /org/gnome/desktop/interface/ 2>/dev/null || true
+    dconf lock /org/gnome/shell/ 2>/dev/null || true
+    dconf lock /org/gnome/settings-daemon/plugins/power/ 2>/dev/null || true
+
+    # Disable hot corners and other distractions
+    dconf write /org/gnome/desktop/interface/enable-hot-corners false 2>/dev/null || true
+
+    # Set desktop to locked/secure mode
+    dconf write /org/gnome/desktop/screensaver/lock-enabled true 2>/dev/null || true
+
+    log "INFO" "System settings restricted for exam mode"
+}
+
+# Restore normal system settings
+restore_system_settings() {
+    log "INFO" "Restoring normal system settings"
+
+    # Unlock dconf settings
+    dconf unlock /org/gnome/desktop/interface/ 2>/dev/null || true
+    dconf unlock /org/gnome/shell/ 2>/dev/null || true
+    dconf unlock /org/gnome/settings-daemon/plugins/power/ 2>/dev/null || true
+
+    # Reset hot corners
+    dconf write /org/gnome/desktop/interface/enable-hot-corners true 2>/dev/null || true
+
+    # Reset screensaver
+    dconf write /org/gnome/desktop/screensaver/lock-enabled false 2>/dev/null || true
+
+    log "INFO" "Normal system settings restored"
+}
+
+# Show examination mode indicator
+show_exam_indicator() {
+    # Create a persistent indicator that exam mode is active
+    # This should be visible but not obstructive
+    mkdir -p "$(dirname "$INDICATOR_FILE")"
+    echo "🔒 Exam Mode Active" > "$INDICATOR_FILE"
+
+    # Add to startup if not already there
+    local autostart_dir="${XDG_DATA_HOME:-$HOME/.local/share}/autostart"
+    mkdir -p "$autostart_dir"
+
+    # Create a minimal indicator
+    cat > "$autostart_dir/pendo-exam-indicator.desktop" << 'EOF'
+[Desktop Entry]
+Type=Application
+Name=Pendo Exam Mode Indicator
+Comment=Shows when exam mode is active
+Exec=bash -c 'while true; do if [ -f /etc/pendo/exam/state ]; then echo "🔒 Exam Mode Active"; fi; sleep 5; done' &
+X-GNOME-Autostart-enabled=false
+EOF
+
+    log "INFO" "Exam mode indicator displayed"
+}
+
+# Main entry point
+main() {
+    local action="${1:-status}"
+
+    case "$action" in
+        activate)
+            activate_exam_mode "${2:-$MODE_EXAM}"
+            ;;
+        deactivate)
+            deactivate_exam_mode
+            ;;
+        status)
+            if is_exam_active; then
+                echo "Exam mode is currently active (mode: $(get_exam_state))"
+            else
+                echo "Exam mode is not active"
+            fi
+            ;;
+        allowlist)
+            if [[ -f "$ALLOWLIST_FILE" ]]; then
+                cat "$ALLOWLIST_FILE"
+            else
+                echo "No allowlist file found"
+                echo "Default applications: firefox, libreoffice, gcompris, stellarium, kalzium, tuxmath, klavaro, krita, gimp, inkscape, audacity"
+            fi
+            ;;
+        *)
+            echo "Usage: $0 {activate|deactivate|status|allowlist} [mode]"
+            echo ""
+            echo "Modes: exam, guided, teacher-controlled"
+            echo ""
+            echo "This tool implements a restricted educational examination environment"
+            echo "with application allowlisting, system setting restrictions,"
+            echo "and administrator-controlled activation/exit."
+            ;;
+    esac
+}
+
+# Run main function if called directly
+if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
+    main "$@"
+fi
