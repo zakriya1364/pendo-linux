@@ -19,7 +19,7 @@ Do not close an item only because its documentation changed.
 
 ## Medium
 11. Plymouth theme is never selected as the initramfs theme; `pendo.script` uses a Python `plymouth.*` API the script plugin does not provide.
-12. `/etc/os-release` branding and a `pendo-release` package now exist (implemented but untested); GRUB theme and installer branding still absent. `pendo-release` now conflicts with/obsoletes the Fedora release file owners, but removing `fedora-release-common` may drop presets, issue files, swidtag and macros; verify in a built ISO.
+12. `/etc/os-release` branding and a `pendo-release` package now exist (implemented but untested); GRUB theme and installer branding still absent. `pendo-release` now preserves `fedora-release-common` and only replaces Fedora identity packages, so presets, issue files, swidtag, macros, CPE and dnf defaults are kept. `/etc/fedora-release` still reports Fedora via common's `/usr/lib/fedora-release`.
 13. No `LICENSE` file in any repo; artwork and audio provenance unverified.
 14. Reports (`2.1-README.md`, preparation report) claim features absent from the tree.
 15. Stray duplicate workflow `.pendingo/.github/workflows/pendo-2.1-iso-build.yml` outside git; invalid API usage. pagure.io is retired; its kiwi-descriptions copy is stale and not used.

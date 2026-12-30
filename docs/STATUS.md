@@ -3,7 +3,7 @@
 Read at the start of every session. Update after every step.
 Status values: tested, implemented but untested, partial, not started, blocked.
 
-Last updated: 2026-12-30 (pendo-release spec corrected: self-conflicts removed, system-release(45)/variant/identity provides added; file-owner conflicts documented; payload integration added; local RPM build still unverified).
+Last updated: 2026-12-30 (pendo-release reworked to preserve fedora-release-common; KIWI COSMIC integration added; CI run 52729324480: preflight and RPM build succeeded; ISO build failed on pre-existing missing f45 kickstart branch).
 
 ## Branch and work state
 - `main`: Pendo 2.0 baseline (Fedora 44 GNOME), kept stable.
@@ -17,7 +17,7 @@ Last updated: 2026-12-30 (pendo-release spec corrected: self-conflicts removed, 
 | Fedora 45 base | partial | Preflight + RPM pass in Fedora 45 (run 52688019336). Pinned KIWI COSMIC-Live ISO build succeeded in run 52690718354. Boot test still manual |
 | COSMIC desktop base | implemented but untested | Pinned Forge `f45` commit `daf3593`; `build/build-iso-kiwi.sh` profile `COSMIC-Live` succeeded in CI run `52690718354`. Boot/install still manual on physical hardware |
 | VM boot and install test | not started | Deferred by owner: no VM/QEMU tests in CI. Manual boot/install test on physical hardware at the end. |
-| `/etc/os-release` Pendo identity | implemented but untested | `packages/pendo-release` updated; self-conflicting Conflicts removed; `system-release(45)` provided; payload now installs `pendo-release`; RPM build still CI-only |
+| `/etc/os-release` Pendo identity | implemented but untested | `packages/pendo-release` now preserves `fedora-release-common` and replaces only identity packages; payload and KIWI COSMIC path install it; CI RPM build succeeded in run `52729324480` |
 | Release/logo package replacement | partial | `pendo-release` package corrected and added to `pendo-payload.ks`; not yet proven installed in a built ISO |
 | GRUB theme and Pendo entries | not started | Design + package |
 | Plymouth theme | partial | Rewrite `pendo.script` in script-plugin language; select in initramfs |

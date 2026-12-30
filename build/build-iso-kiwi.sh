@@ -30,6 +30,37 @@ ACTUAL="$(git -C "$SRC" rev-parse HEAD)"
 [ "$ACTUAL" = "$KIWI_COMMIT" ] || { echo "ERROR: $KIWI_BRANCH HEAD is $ACTUAL, expected pinned $KIWI_COMMIT. Refusing to build." >&2; exit 1; }
 echo "Using kiwi-descriptions $KIWI_BRANCH at pinned commit $ACTUAL"
 
+# Build the local Pendo RPM repository so pendo-release is available.
+if [ ! -s "$ROOT/build/repo/pendo-release-"*.rpm 2>/dev/null ]; then
+  "$ROOT/build/build-rpm.sh"
+fi
+[ -s "$ROOT/build/repo/pendo-release-"*.rpm ] || { echo "ERROR: pendo-release RPM missing from $ROOT/build/repo" >&2; exit 1; }
+
+# Integrate pendo-release into the COSMIC image description.
+# Replace Fedora's cosmic release package and expose the local repo to KIWI.
+PENDO_REPO="$(cd "$ROOT/build/repo" && pwd)"
+python3 - "$SRC" "$PENDO_REPO" <<'PY'
+import pathlib, sys
+src = pathlib.Path(sys.argv[1])
+repo = pathlib.Path(sys.argv[2])
+cosmic = src / "teams" / "cosmic.xml"
+text = cosmic.read_text()
+text = text.replace("fedora-release-cosmic", "pendo-release")
+cosmic.write_text(text)
+
+kiwi = src / "Fedora.kiwi"
+text = kiwi.read_text()
+block = (
+    '\t<repository type="rpm-dir" alias="pendo">\n'
+    f'\t\t<source path="file://{repo}"/>\n'
+    '\t</repository>\n'
+)
+if 'alias="pendo"' not in text:
+    text = text.replace("</image>", block + "</image>", 1)
+kiwi.write_text(text)
+print("Integrated pendo-release and local pendo repo into KIWI description")
+PY
+
 # Upstream kiwi-build wrapper passes --color-output, which the packaged
 # kiwi-ng in Fedora 45 rejects. Call kiwi-ng directly with the same ISO label
 # arguments the wrapper would generate.
