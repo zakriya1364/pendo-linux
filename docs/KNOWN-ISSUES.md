@@ -1,32 +1,37 @@
 # Pendo Linux — Known Issues
 
 Open defects and limitations. Update as items are fixed or found.
+Do not close an item only because its documentation changed.
 
 ## Critical
-1. `usr/bin/pendo-update-check` (uncommitted) fakes Polkit authorization: any non-empty password passes. It also installs an arbitrary RPM from GitHub Releases and "verifies" the signature by text matching (`DSA signature` / `GPG`). It must not be packaged or shipped.
-2. `usr/bin/pendo-update-check` runs a top-level Python heredoc with empty stdin under `set -e` and calls a missing `parse_github_releases.py`. It cannot run as written.
-3. `usr/bin/pendo-exam-mode` gives a false sense of security. It uses non-existent GNOME keys and user-db dconf locks; it cannot block terminals, virtual consoles, USB, network or reboots, and does not work on COSMIC.
-4. `usr/bin/pendo-classroom-hub` contains invalid SQL (`CREATE TABLE IF EXISTS assignments`), references missing columns, hardcodes `student_id = 1`, stores its DB in `/etc`, and has no authentication or migrations.
+1. WIP `usr/bin/pendo-update-check` (branch `wip/reviewed-2.1-scripts`, `0cc7929`): fakes Polkit authorization (any non-empty `zenity --password` value passes), installs an arbitrary RPM from GitHub Releases, verifies signature by text matching (`DSA signature`/`GPG`), top-level Python heredoc with empty stdin, calls missing `parse_github_releases.py`. Must not be packaged or shipped.
+2. WIP `usr/bin/pendo-exam-mode`: false security. Uses non-existent GNOME key `org.gnome.shell disabled-apps`, user-db dconf locks, cannot block terminals, TTYs, USB, network or reboot, and does not work on COSMIC.
+3. WIP `usr/bin/pendo-classroom-hub`: invalid SQL (`CREATE TABLE IF EXISTS assignments`), missing columns (`started_at`, `is_active`), hardcoded `student_id = 1`, DB in `/etc`, no auth, no migrations.
 
 ## High
-5. Platform mismatch: repository builds Fedora 44 + GNOME while the brief requires Fedora 45 + COSMIC.
-6. `build/build-iso.sh` fetches fedora-kickstarts at build time from an unpinned third-party mirror with fallback; builds are not reproducible and depend on a third party.
-7. `pendo-updates` is empty; there is no signed repository, no repository metadata signing, and no stable/testing promotion path.
-8. `pendo-update-manager` is an untouched Linux Mint `mintupdate` fork (APT/Debian). It has no Pendo or DNF5 code.
-9. No VM boot, install or runtime test in CI. A built ISO has not been proven to boot.
-10. `installer/kickstart/pendo-install.ks` uses `bootloader --location=mbr` with `reqpart`; UEFI install path and Secure Boot are unverified.
+4. Platform mismatch: builds Fedora 44 GNOME; brief requires Fedora 45 COSMIC. Fedora 45 repos and COSMIC ISO exist.
+5. Commit-time ISO build uses unpinned third-party kickstarts at build time; last build used `f43` commit `d1bbfe1` (no f44/f45 branch exists). Builds are not reproducible.
+6. `pendo-updates` is empty; no signed repo, no metadata signing, no stable/testing promotion.
+7. `pendo-update-manager` is an untouched Linux Mint `mintupdate` fork (APT/Debian).
+8. No VM boot, install or runtime test in CI. No built ISO is proven to boot.
+9. `pendo-install.ks` uses `bootloader --location=mbr` with `reqpart`; UEFI install path and Secure Boot unverified.
+10. Committed `pendo-update-check` prototype has 3 verified bugs: stable returns oldest release (v2.0 from [v2.2,v2.1,v2.0]); testing skips pre-release-tagged releases (v2.3-testing returns none); HTTP 404 JSON object raises `AttributeError`.
 
 ## Medium
-11. Plymouth theme is never selected as the initramfs theme; `pendo.script` uses a Python `plymouth.*` API that the script plugin does not provide.
+11. Plymouth theme is never selected as the initramfs theme; `pendo.script` uses a Python `plymouth.*` API the script plugin does not provide.
 12. No `/etc/os-release` branding, no release/logo package replacement, no GRUB theme, no installer branding.
-13. No `LICENSE` file in any repository; artwork and audio provenance unverified.
-14. Reports (`2.1-README.md`, `PENDO-LINUX-2.1-PREPARATION-REPORT-CORRECTED.md`) claim features that are absent from the tree (e.g. DNF5 repo config).
-15. Stray duplicate workflow at `.pendingo/.github/workflows/pendo-2.1-iso-build.yml` outside git; invalid `github-script` API.
-16. Two CI workflows disagree on branch/triggers and both target Fedora 44.
-17. Shared-computer privacy and session isolation are not implemented.
-18. Uncommitted working-tree files (`pendo-exam-mode`, `pendo-classroom-hub`, modified `pendo-update-check`, `build/inspect/`, `__pycache__`) are not built or tested by CI. `build/inspect/` is a vendored copy of upstream kickstarts (large, unmaintained here).
+13. No `LICENSE` file in any repo; artwork and audio provenance unverified.
+14. Reports (`2.1-README.md`, preparation report) claim features absent from the tree.
+15. Stray duplicate workflow `.pendingo/.github/workflows/pendo-2.1-iso-build.yml` outside git; invalid API usage.
+16. Two in-tree workflows disagree on branch refs/triggers and both target Fedora 44.
+17. Shared-computer privacy and session isolation not implemented.
+18. Generated/vendored files (`usr/bin/__pycache__/`, `build/inspect/`) remain untracked in the working tree.
+19. `system-upgrade` has no rollback; recovery method (Btrfs pre-upgrade snapshot restore) is proposed but not tested.
 
 ## Low
-19. CI uploads artifacts without GPG signing or provenance.
-20. Wallpaper is 960x720 (4:3); brief expects modern widescreen.
-21. No COSMIC accessibility audit.
+20. CI containers run as root; artifacts are not GPG signed or provenance-checked.
+21. Wallpaper is 960x720 (4:3).
+22. No COSMIC accessibility audit.
+
+## Preserved WIP (do not merge into main or pendo-2.1-dev)
+- Branch `wip/reviewed-2.1-scripts` at `0cc7929` holds the reviewed uncommitted scripts after a clean secret scan. Excludes generated files and vendored kickstarts.

@@ -1,135 +1,160 @@
-# Pendo Linux — Phase 1 Audit
+# Pendo Linux — Phase 1 Audit (corrected baseline)
 
 Date: 2026-12-30. Scope: `pendo-linux`, `pendo-updates`, `pendo-update-manager`.
+This version corrects the first audit after review. The first version is replaced.
 Nothing was removed or replaced to produce this audit.
 
-Status vocabulary used in this project: **tested**, **implemented but untested**, **partial**, **not started**, **blocked**.
+Status values: **tested**, **implemented but untested**, **partial**, **not started**, **blocked**.
+
+## 0. State separation
+
+### Committed on `pendo-2.1-dev`
+- Audit docs: `1c298fa`, CI workflow fix: `6b7a13a`.
+- `usr/bin/pendo-update-check` is the **committed prototype** (first added in `578b441`). It only reads GitHub Releases and shows Zenity dialogs. It has **no password check, no Polkit code and no dnf5 install**. Confirmed with:
+  `git show pendo-2.1-dev:usr/bin/pendo-update-check` (124 lines).
+- The committed prototype has three verified bugs (section 3a).
+
+### Uncommitted working-tree work (preserved, unsafe)
+- Modified `usr/bin/pendo-update-check`, new `usr/bin/pendo-exam-mode`, new `usr/bin/pendo-classroom-hub`.
+- These are the files that contain the fake password check, the dnf5 install path, the fake Exam Mode and the broken Classroom Hub.
+- They are preserved only on branch `wip/reviewed-2.1-scripts`, commit `0cc7929`, after a secret scan (no credentials found; only the literal string `zenity --password`).
+- `build/inspect/` (vendored upstream kickstarts) and `usr/bin/__pycache__/` are excluded and left untracked.
+- The WIP branch must not be merged into `main` or `pendo-2.1-dev`.
+
+### Proposed changes
+- Everything described in `docs/DECISIONS.md` and `docs/ROADMAP.md` is a proposal unless the status file says otherwise.
 
 ## 1. Current architecture and dependencies
 
-### pendo-linux (source of truth for the OS)
-- Default branch `main` = Pendo 2.0 (commit `2239c63`). Development branch `pendo-2.1-dev` (commit `8435288`).
+### pendo-linux
+- Default branch `main` = Pendo 2.0 (`2239c63`). Development branch `pendo-2.1-dev` (`6b7a13a`).
 - Base: Fedora 44, GNOME 50, Dash to Dock. Not Fedora 45 and not COSMIC.
-- Build: `build/build-iso.sh` fetches an upstream `fedora-kickstarts` branch, flattens `installer/kickstart/pendo-live.ks` (includes `fedora-live-workstation.ks`, `pendo-repo.ks`, `pendo-payload.ks`), then runs `livemedia-creator --no-virt` inside a Fedora 44 container.
-- Package: `packages/pendo-defaults` (noarch RPM) ships branding, GNOME dconf defaults, systemd helpers, Plymouth theme files.
-- Apps in the tree are **not packaged**: `usr/bin/pendo-update-check`, `usr/bin/pendo-exam-mode`, `usr/bin/pendo-classroom-hub` are outside the RPM source tree and the spec does not install them.
-- The `pendo-update-check` change and the `pendo-exam-mode` / `pendo-classroom-hub` files are **uncommitted** in the working tree, so CI never builds or tests them.
-- CI: `.github/workflows/pendo-2.1-iso-build.yml` (manual dispatch) and `.github/workflows/preflight.yml` (push to main, PR, dispatch). A stray duplicate workflow exists at `.pendingo/.github/workflows/` outside any git repo; it is broken (`ctx.*` is not a valid `github-script` API).
-- Last run `49089217665` (2026-12-13) finished green: preflight, RPM, ISO build and checksum verification. It produced a 3.5 GB `pendo-linux-2.1-x86_64.iso`. **No VM boot or install test exists in CI.**
+- Build: `build/build-iso.sh` fetches an upstream `fedora-kickstarts` branch, flattens `installer/kickstart/pendo-live.ks` (includes `fedora-live-workstation.ks`, `pendo-repo.ks`, `pendo-payload.ks`), then runs `livemedia-creator --no-virt` as root inside a Fedora 44 container in GitHub Actions.
+- The last ISO build (run `49089217665`, <https://github.com/zakriya1364/pendo-linux/actions/runs/49089217665>) used:
+  - kickstarts branch `f43`, commit `d1bbfe1211ead018371627991c529b4910f1bbd1`, from `https://git.almalinux.org/srbala/fedora-kickstarts.git` (evidence: `iso-build.log` lines 150–152 of artifact `iso-build-log`).
+  - It produced `pendo-linux-2.1-x86_64.iso`, sha256 `4ebe9e6e557ff60ad2590b98c12a9f653755ddb46a762213afea89dc2accddce`.
+  - No VM boot or install test exists in CI.
+- Package `packages/pendo-defaults` (noarch RPM) ships GNOME dconf defaults, wallpaper, Plymouth files, helper units. It does not install the update/exam/hub scripts.
+- CI: `.github/workflows/preflight.yml` (push to main, PR, dispatch) and `.github/workflows/pendo-2.1-iso-build.yml` (dispatch; hardcodes `ref: pendo-2.1-dev`). Both run as root in a Fedora container (no `user:` key, Fedora image default user is root; `build-iso.sh` also requires `id -u` = 0). The earlier "builds as non-root" claim was wrong and is removed.
+- Preflight + RPM build verified green in run `52685150072` (<https://github.com/zakriya1364/pendo-linux/actions/runs/52685150072>) after fixing the missing `systemd-rpm-macros` BuildRequires install in the workflow.
+- A stray duplicate workflow exists at `.pendingo/.github/workflows/` outside any git repo; it is invalid.
 
 ### pendo-updates
-- Public repository with remote configured, but **empty**: no commits, no files, no branches with content.
+- Public repository, remote configured, **empty**. No commits, no files.
 
 ### pendo-update-manager
-- Unmodified fork of `linuxmint/mintupdate` (default branch `master`). It is APT/dpkg/Debian based. No Pendo code, no Fedora/DNF5 support.
+- Unmodified fork of `linuxmint/mintupdate`, default branch `master`. APT/dpkg/Debian only. No Pendo code, no DNF5 support.
 
 ### Dependency picture
-- `pendo-linux` currently does **not** depend on `pendo-updates` or `pendo-update-manager`.
-- `pendo-update-check` inside `pendo-linux` talks directly to the GitHub Releases API of `pendo-linux` and calls `dnf5` locally. That is a second, parallel update path and duplicates the intended Update Manager role.
+- `pendo-linux` does not depend on `pendo-updates` or `pendo-update-manager` today.
+- `pendo-update-check` (both prototype and WIP) talks directly to GitHub Releases of `pendo-linux`; it is a second, parallel update path and duplicates the Update Manager role.
 
 ## 2. Feature inventory
 
 | Area | Item | Status | Evidence / note |
 |---|---|---|---|
-| Base OS | Fedora 44 GNOME live ISO build in CI | tested | Run 49089217665, 2026-12-13; checksum verified |
-| Base OS | Fedora 45 base | not started | Repo targets F44 only |
-| Base OS | COSMIC desktop Spin base | not started | Kickstart includes Fedora Workstation GNOME |
+| Base OS | Fedora 44 GNOME live ISO in CI | tested | Run 49089217665; checksum verified |
+| Base OS | Fedora 45 base | not started | Fedora 45 exists: `Fedora-COSMIC-Live-45-1.4.x86_64.iso` on dl.fedoraproject.org; metalinks `fedora-45` and `updates-released-f45` return HTTP 200 |
+| Base OS | COSMIC desktop Spin base | not started | Fedora 45 COSMIC Spin and COSMIC Atomic exist; kiwi descriptions include COSMIC (section 4a) |
 | Base OS | VM boot + install test | not started | No test job in CI |
-| Identity | `/etc/os-release` branding (`ID=pendo`, `ID_LIKE=fedora`) | not started | No override; system reports Fedora |
-| Identity | Fedora logo/release package replacement | not started | Not present |
-| Branding | Wallpaper + logo assets | partial | `branding/pendo-wallpaper.webp` (960x720, 4:3), `pendo-logo.svg` |
-| Branding | GRUB theme / Pendo boot entries | not started | Not present |
-| Branding | Plymouth theme | partial | Files exist; `pendo.script` uses a Python `plymouth.*` API that the Plymouth script plugin does not provide; theme not selected in initramfs; never booted |
-| Branding | Login/desktop branding (GNOME currently) | partial | dconf defaults only; must move to COSMIC config |
+| Identity | `/etc/os-release` Pendo identity | not started | No override; system reports Fedora |
+| Identity | Release/logo package replacement | not started | Not present |
+| Branding | Wallpaper + logo assets | partial | 960x720 (4:3) wallpaper, SVG logo |
+| Branding | GRUB theme / Pendo entries | not started | Not present |
+| Branding | Plymouth theme | partial | `pendo.script` uses a Python `plymouth.*` API the script plugin does not provide; theme not selected in initramfs; never booted |
+| Branding | Desktop defaults | partial | GNOME dconf only; COSMIC must use cosmic-config (section 4b) |
 | Branding | Installer branding | not started | Not present |
 | Branding | Fastfetch config | implemented but untested | Packaged; not rendered |
 | Installer | Live ISO kickstart | tested | Flattened and built in CI |
-| Installer | Unattended lab install (`pendo-install.ks`) | partial | Uses `bootloader --location=mbr` with `reqpart`; UEFI path unverified |
+| Installer | Unattended install (`pendo-install.ks`) | partial | `bootloader --location=mbr` with `reqpart`; UEFI path unverified |
 | Installer | Legacy BIOS support statement | not started | Not documented |
-| Installer | UEFI Secure Boot with Pendo firmware entry | not started | Not present |
-| Installer | Unattended mass deployment with unique identities | partial | Disk must be named; no hostname/identity logic |
-| Update Centre | `pendo-update-check` | partial | Uncommitted; not packaged; see security defects |
-| Update Centre | `pendo-updates` signed repo / metadata | blocked | Repo empty; no hosting, no signing key (needs owner approval) |
-| Update Centre | `pendo-update-manager` DNF5 backend | blocked | Upstream is APT-only; no Pendo implementation |
-| Update Centre | Polkit authorization | not started | `polkit_authorize` is fake (see §4) |
-| Update Centre | Stable/testing channels | partial | Channel filter on GitHub tags only; no signed promotion |
+| Installer | Secure Boot with Pendo firmware entry | not started | Not present |
+| Installer | Mass deployment with unique identities | partial | Disk must be named; no hostname/identity logic |
+| Update Centre | Committed `pendo-update-check` prototype | partial | Verified bugs: picks oldest stable, testing skips pre-releases, crashes on API error object |
+| Update Centre | WIP `pendo-update-check` | blocked | On `wip/reviewed-2.1-scripts` only; fake auth and unsafe install; do not ship |
+| Update Centre | `pendo-updates` signed repo | blocked | Repo empty; no hosting, no signing key (owner decision) |
+| Update Centre | `pendo-update-manager` DNF5 backend | blocked | Upstream APT-only; decide replace vs rebase |
+| Update Centre | Polkit authorization | not started | Only fake code exists in WIP |
+| Update Centre | Stable/testing signed channels | partial | GitHub tag filter only |
 | Update Centre | History, restart notice, offline updates | not started | Not present |
-| Update Centre | Local mirror for schools | not started | Not present |
-| Exam Mode | Enforcement | not started | Script only toggles GNOME gsettings; no real restriction |
-| Classroom Hub | Local app + SQLite | partial | Uncommitted, broken SQL, no auth, no migrations |
-| Administration | School IT console / config management | not started | Not present |
-| Security | SELinux enforcing | tested | Build `%post` fails if not enforcing; not runtime-tested |
+| Update Centre | Local school mirror | not started | Not present |
+| Exam Mode | Enforcement | not started | WIP script only toggles GNOME gsettings; not system enforcement |
+| Classroom Hub | Local app + SQLite | partial | WIP only; broken SQL, no auth, no migrations |
+| Administration | School IT console / fleet config | not started | Not present |
+| Security | SELinux enforcing | implemented but untested | Build `%post` fails if `/etc/selinux/config` is not enforcing; never checked in a booted VM |
 | Security | Firewalld default | partial | Kickstart `firewall --enabled`; no runtime test |
-| Security | Signed packages / repos | not started | `gpgcheck` not configured for Pendo repo |
-| Security | No exposed secrets | tested | History scan found only `secrets.GITHUB_TOKEN` references |
+| Security | Signed packages / repos | not started | No `gpgcheck` for Pendo repo |
+| Security | No exposed secrets | tested | History scan and WIP scan found only `secrets.GITHUB_TOKEN` references and the `zenity --password` call; no credentials |
 | Security | USBGuard policy | partial | Installed, disabled; example rules only |
 | Security | Web filtering | not started | Not present |
 | Security | Session isolation on shared PCs | not started | Not present |
-| Apps | Educational set in payload | partial | Built into ISO successfully; never launched |
-| Accessibility | Orca installed | partial | No COSMIC accessibility audit |
-| Docs | STATUS / DECISIONS / KNOWN-ISSUES | tested | Added in this audit |
-| Docs | Architecture, admin, security, release docs | not started | Only scattered reviews exist |
+| Apps | Educational set in payload | partial | Built into ISO; never launched |
+| Accessibility | COSMIC accessibility audit | not started | Orca only in old GNOME payload |
+| Docs | STATUS / DECISIONS / KNOWN-ISSUES / AUDIT | tested | This baseline |
+| Docs | Architecture, admin, security, release guides | not started | — |
 
-## 3. Broken, incomplete, duplicated and obsolete parts
+## 3. Verified defects
 
-1. **Wrong platform against the brief**: Fedora 44 + GNOME instead of Fedora 45 + COSMIC. This is an architectural mismatch, not a polish gap.
-2. **Second update manager**: `pendo-update-check` in `pendo-linux` duplicates the Update Manager responsibility, is not packaged, and is unsafe (below).
-3. **`pendo-update-manager` is not a Pendo project**: untouched Linux Mint APT tool. Keeping it as-is would violate the "reuse Fedora/DNF5" and "no second manager" rules. Rebase/replace decision is recorded in `DECISIONS.md`.
-4. **`pendo-updates` is empty** while `2.1-README.md` says DNF5 repo config exists; no `pendo-repo` config was committed.
-5. **`pendo-classroom-hub`**: `CREATE TABLE IF EXISTS assignments` is invalid SQL, code references columns that do not exist (`started_at`, `a.is_active`), hardcodes `student_id = 1`, stores the DB in `/etc` (not writable by non-root), has no roles/auth and no schema migrations.
-6. **`pendo-exam-mode`**: relies on non-existent `org.gnome.shell disabled-apps`, `dconf lock` on the user database (not enforceable), and cannot work on COSMIC. It gives a false impression of security.
-7. **Plymouth script**: written in Python against a non-existent `plymouth.*` API. The script plugin has its own language and callback dispatcher. The theme is not configured as the initramfs theme, so it is likely never shown.
-8. **Stray `.pendingo/.github/workflows/`**: duplicate, outside git, invalid `github-script` usage.
-9. **`build-iso.sh` fetches kickstarts at build time** from an unpinned third-party mirror and retries from pagure; not reproducible and a supply-chain risk.
-10. **`preflight.yml` and `pendo-2.1-iso-build.yml` disagree**: one triggers on `main`, the other hardcodes `ref: pendo-2.1-dev`; both target F44.
-11. **Report files claim features that do not exist** (e.g. "DNF5 repository configuration", "Plymouth theme corrected"); treat `2.1-README.md` and the preparation report as historical notes only.
-12. **`LicenseRef-Pendo`** is used everywhere but no `LICENSE` file exists in any repository.
+### 3a. Committed prototype `usr/bin/pendo-update-check` (evidence: mocked curl/zenity in `/tmp/pendo-test`)
+Test command: replace `curl` with a script that cats a mock JSON file and `zenity` with a no-op logger, run `bash /tmp/committed-update-check.sh --channel <ch>`.
 
-## 4. Technical and security risks
+1. **Stable picks the oldest release.** Mock input `[v2.2, v2.1, v2.0]` in GitHub's newest-first order. Code iterates `reversed(data)` and breaks at the first stable tag. Result observed: `Latest: v2.0`. Expected: `v2.2`.
+2. **Testing channel skips pre-releases.** Mock input `v2.3-testing` with `"prerelease": true`. The `if release.get('prerelease') ...: continue` runs before the tag check. Result observed: no testing tag (script prints "No releases found for testing channel"). Expected: `v2.3-testing`, or an explicit policy that testing never uses pre-release flags.
+3. **API error object crashes.** `fetch_releases` uses `curl -s` without `-f`, so HTTP 404 returns JSON `{"message":"Not Found"}` with exit 0. `reversed(data)` iterates dict keys (strings); `release.get` raises `AttributeError: 'str' object has no attribute 'get'`, exit 1. Observed exactly that traceback.
 
-- **Critical — fake authorization**: `pendo-update-check:polkit_authorize` accepts any non-empty password typed into `zenity --password` and never verifies it. It breaks "never fake a feature" and "no plain-text credentials". Also `polkit-agent-helper --user 0` is not an authorization API.
-- **Critical — unsafe update path**: the script downloads an arbitrary RPM asset from GitHub Releases and runs `dnf5 install` on it. Signature "verification" greps for the text `DSA signature` / `GPG`. It does not check the signing key, digest algorithm or repository metadata.
-- **High — inline Python executed at start**: the top-level heredoc `python3 <<'PYTHON_HELPER_EOF'` runs immediately with empty stdin under `set -e`, so the script cannot start; `parse_release` calls `parse_github_releases.py`, which does not exist.
-- **High — fake Exam Mode**: cannot survive reboot, cannot block terminals, virtual console switches, USB or network. It must not ship until rebuilt against systemd/Polkit/SELinux/USBGuard/firewalld.
-- **High — unpinned upstream kickstarts** in `build-iso.sh` (supply chain, non-reproducible builds).
-- **Medium — UEFI install path**: `bootloader --location=mbr` in `pendo-install.ks`; Secure Boot with Pendo branding is not addressed.
-- **Medium — shared-computer privacy**: restore/privacy defaults exist in GNOME dconf, but no per-session isolation and the desktop is changing to COSMIC anyway.
-- **Medium — no license file**; artwork and audio provenance unclear (5 audio files are described as "not approved" and are absent from the tree).
-- **Low — CI builds as non-root in Fedora container with `--privileged`**, artifacts unverified beyond sha256; no `gpg` signing or provenance.
-- **Secrets**: no secrets were found in git history. History earlier published build logs into GitHub issues using `GITHUB_TOKEN`; the current workflows use default read permission.
-- **Obsolete**: GNOME/Dash-to-Dock defaults will be dead code under COSMIC; `gnome-initial-setup` vendor config must be replaced by a Pendo Welcome app.
+### 3b. Uncommitted / WIP files (branch `wip/reviewed-2.1-scripts` at `0cc7929`)
+4. `pendo-update-check` (modified): fake Polkit authorization (any non-empty `zenity --password` value returns `AUTHORIZED_PASSWORD`), installs an arbitrary GitHub Releases RPM with `dnf5 install`, "verifies" signature by grepping for `DSA signature`/`GPG`, top-level Python heredoc with empty stdin, missing `parse_github_releases.py`.
+5. `pendo-exam-mode`: uses non-existent `org.gnome.shell disabled-apps`, user-db `dconf lock`, cannot enforce on COSMIC, does not block terminals, TTYs, USB, network or reboot.
+6. `pendo-classroom-hub`: invalid SQL `CREATE TABLE IF EXISTS assignments`, missing columns (`started_at`, `is_active`), hardcoded `student_id = 1`, DB in `/etc`, no auth, no migrations.
 
-## 5. Proposed architecture and decisions
+### 3c. Other repo defects
+7. Platform mismatch: Fedora 44 + GNOME vs brief (Fedora 45 + COSMIC).
+8. `build/build-iso.sh` fetches unpinned third-party kickstarts at build time (last build used `f43` from the AlmaLinux mirror because no `f44`/`f45` branch exists upstream).
+9. Plymouth script language/API mismatch; theme not selected.
+10. No `/etc/os-release` override, no GRUB theme, no installer branding, no Pendo repo, no `LICENSE`.
+11. Duplicate out-of-tree workflow `.pendingo/.github/workflows/`; two in-tree workflows target Fedora 44 and hardcode branch refs differently.
+12. Report files (`2.1-README.md`, preparation report) claim absent features.
 
-See `docs/DECISIONS.md` for the full decisions with alternatives and reasons. Summary:
+## 4. Decisions (detailed in DECISIONS.md)
 
-- Traditional Fedora RPM + DNF5 system; no image-based OS.
-- Desktop: COSMIC only. Start from Fedora's COSMIC Spin kickstart/package set.
-- Target Fedora 45 (verify 45 repos and COSMIC Spin availability first in CI).
-- Build: keep `livemedia-creator` (no-virt) in a Fedora container until Fedora 45 is validated; compare with `kiwi` then. Pin upstream kickstarts by commit and vendor required snippets in-repo.
-- Updates: one manager. `pendo-updates` hosts signed RPM repositories (`pendo-stable`, `pendo-testing`) with `gpgcheck=1`. Update Manager is a thin GUI over `dnf5daemon-server` / DNF5 offline updates with Polkit. Delete or replace the Linux Mint fork.
-- No Pendo code calls `dnf` for privileged actions; privileged operations live in a small Polkit-authorized helper.
-- Identity: `pendo-release` package owns `/etc/os-release` (`ID=pendo`, `ID_LIKE=fedora`), preserves Fedora `VERSION_ID` for repository resolution, plus Pendo logo/release packages.
-- Branding as packages: `pendo-branding` (GRUB, Plymouth, icons, wallpaper), `pendo-defaults` (COSMIC dconf/config, apps, services), `pendo-welcome`, `pendo-update-manager`, `pendo-exam-mode`, `pendo-classroom-hub`.
-- Recovery: keep Fedora rescue boot entry, previous kernel, and `system-upgrade` rollback guidance; document school backup via `pendo-home-backup`.
+### 4a. Fedora 45 COSMIC image build inputs (D2 revisited)
+Evidence gathered 2026-12-30:
+- **Fedora 45 release exists.** `https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Spins/x86_64/iso/` lists `Fedora-COSMIC-Live-45-1.4.x86_64.iso`. `releases/45/` also has `COSMIC-Atomic/`. Fedora metalinks `fedora-45` and `updates-released-f45` return HTTP 200.
+- **Fedora COSMIC packages exist in F45.** `cosmic-session` branch `f45` exists at src.fedoraproject.org (mdapi f45 shows `cosmic-session-1.10.0-2.fc45`); rawhide has 1.12.0. The spec requires `cosmic-session`'s COSMIC app set and `system-cosmic-config`.
+- **KIWI descriptions are the Fedora path for COSMIC.** `https://pagure.io/fedora-kiwi-descriptions.git` branches: `f42`, `f43`, `f44`, `main`, `rawhide` (no `f45` branch). `main`/`rawhide` at `4aec82eba1e440cefd40bb1ea79ebcbe3bd3b71c` (2026-05-07) contain:
+  - `components/desktops/cosmic.xml`: profile `COSMIC-Desktop`, group `cosmic-desktop-environment`.
+  - `teams/cosmic.xml`: profiles `COSMIC-Live` (iso) and `COSMIC-Disk` (oem), bootstrap package `fedora-release-cosmic`.
+  - `config.sh`: sets `livesys_session="cosmic"` for `*COSMIC*` live profiles.
+  - No `f45` branch exists yet in this repo; rawhide/main content is the current source.
+- **`fedora-kickstarts` (lorax path) stops at `f43`.** Both `pagure.io/fedora-kickstarts` and the AlmaLinux mirror list heads through `f43` plus `main`. The old build already fell back to `f43`. It cannot supply a Fedora 45 COSMIC kickstart.
+- **Decision D2 corrected:** use Fedora's **KIWI descriptions** (profile `COSMIC-Live`) as the build description for Fedora 45 COSMIC, pinned to a commit (or vendored subset). Evaluate in a throwaway CI job before replacing `livemedia-creator`. Do not keep pretending the lorax/f43 path can build F45 COSMIC.
+
+### 4b. COSMIC desktop defaults use cosmic-config, not dconf
+Evidence:
+- `pop-os/libcosmic`, `cosmic-config/src/lib.rs`: `Config::system(name, version)` finds system defaults with `xdg::BaseDirectories::with_prefix("cosmic").find_data_file(<name>/v<version>)` (XDG data dirs, normally `/usr/share/cosmic/<id>/v<N>/`). User values live under `$XDG_CONFIG_HOME/cosmic/...`. Values are RON files per key. `ConfigGet::get` falls back to the system default when no user override exists.
+- Fedora `cosmic-session.spec` requires `system-cosmic-config` ("distribution extra desktop configuration ... fedora-like experience").
+- Decision: Pendo ships desktop defaults as **cosmic-config RON files in `/usr/share/cosmic/...`** (via a Pendo package or a dependency on Fedora's `system-cosmic-config`), not GNOME dconf. The existing GNOME dconf file is dead under COSMIC and must be replaced, not ported.
+
+### 4c. Filesystem and recovery (D5 corrected)
+- **Fedora default filesystem is Btrfs** (with subvolumes). Evidence: Fedora kiwi `components/boot.xml` `BootDiskCore` uses `filesystem="btrfs" btrfs_root_is_subvolume="true"`, `fsmountoptions="x-systemd.growfs,compress=zstd:1"`, boot ext4, EFI partition 500 MB, GPT/UEFI. The live ISO itself is an erofs/dmsquash image.
+- The current repo deviates: `build-iso.sh` forces the live root partition to `ext4`; `pendo-install.ks` uses XFS on LVM.
+- **`dnf5 system-upgrade` has no rollback.** It replaces packages in place; there is no built-in snapshot or undo of the release upgrade. The earlier decision text implied rollback; that was wrong.
+- **Corrected decision:** keep Fedora's default Btrfs layout with subvolumes for installed systems. Recovery method to test in a VM (Phase 6): before an upgrade, take a read-only snapshot of the root subvolume (`btrfs subvolume snapshot -r / /var/backups/pendo-pre-upgrade-<date>`) and back up `/home` with the existing backup helper. If the upgrade fails, boot Fedora rescue media, mount the Btrfs pool and boot the snapshot or restore the pre-upgrade subvolume; use the rescue entry/previous kernel for non-filesystem failures. Until that test exists, the only recovery is rescue boot + backup restore; document that plainly.
+
+### 4d. Other decisions unchanged
+- Traditional RPM + DNF5 system model (no bootc/Atomic), even though Fedora 45 also ships COSMIC Atomic.
+- One Update Manager over signed `pendo-updates` repos; replace/rebase the Linux Mint fork.
+- Exam Mode enforcement design after a written threat model.
+- Branding packaged as RPMs.
+- Licensing blocked pending owner decision.
+- Fedora 45 + COSMIC only.
+
+## 5. Technical and security risks
+- Critical (WIP only): fake authorization, unsafe RPM install, fake Exam Mode, broken Classroom Hub. Contained on `wip/reviewed-2.1-scripts`.
+- High: platform mismatch; unpinned upstream build inputs; empty `pendo-updates`; APT-only update manager fork; no VM boot test; UEFI/Secure Boot unverified.
+- Medium: Plymouth mismatch; no os-release/branding packages; no license; shared-PC isolation missing; stale reports.
+- Low: CI artifacts unsigned; 4:3 wallpaper; no COSMIC accessibility audit.
+- Secrets: none found in git history or WIP files.
 
 ## 6. Prioritized roadmap
-
-| # | Phase | Work | Depends on | Exit condition |
-|---|---|---|---|---|
-| 1 | Audit | This document + STATUS/DECISIONS/KNOWN-ISSUES | — | Committed and pushed |
-| 2 | Foundation | Move to Fedora 45; replace GNOME kickstart/payload with COSMIC Spin base; commit CMake/script checks; keep CI build green | 1 | CI builds ISO from Fedora 45 + COSMIC |
-| 3 | Foundation | CI: VM boot + install smoke test (QEMU, `qemu-system-x86_64` in workflow), ISO checksum artifact | 2 | Boot-to-desktop log from CI |
-| 4 | Foundation | Pin upstream kickstarts; add `pendo-release` package with `os-release` | 2 | `cat /etc/os-release` shows Pendo in VM |
-| 5 | Branding | Plymouth (real script plugin language), GRUB theme + Pendo entries, COSMIC defaults, installer text | 2,4 | Screens checked in VM, patched after update |
-| 6 | Update Centre | `pendo-updates` signed repo layout + testing/stable promotion workflow | Owner approval for signing key | `dnf` installs a signed Pendo package from the repo |
-| 7 | Update Centre | Replace `pendo-update-check` with DNF5/Polkit backend (`pendo-update-manager` rebased or new) | 6 | End-to-end update in VM |
-| 8 | Core apps | Pendo Welcome (COSMIC-native), Classroom Hub with migrations and real auth, admin tool | 4 | Each drives real system services |
-| 9 | School features | Exam Mode threat model, then systemd/Polkit/SELinux/USBGuard/firewalld/NetworkManager enforcement; USB policy | 8 | Attack tests recorded |
-| 10 | Quality | Reference hardware (i5 4th gen, 8 GB) benchmark vs stock Fedora COSMIC; HDD test; security review | 2–9 | Budgets met, no critical defects |
-| 11 | Release | Signed ISO checksum, release notes, known issues, package list, full docs | 10 | New person builds and installs from docs |
-
-## Immediate next steps (small, verifiable)
-1. Commit these docs on `pendo-2.1-dev` and validate through the existing GitHub Actions workflow.
-2. Do not package or ship the uncommitted update/exam/hub scripts; keep them out of ISO payload.
-3. Next code step: set `PENDO_FEDORA=45` support and switch kickstart base to COSMIC, verified by CI build + boot smoke test.
+See `docs/ROADMAP.md`. Order: foundation (F45 COSMIC via kiwi, pinned inputs, VM boot test, `pendo-release`) → branding → core apps → school features → quality → release.
