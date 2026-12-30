@@ -8,9 +8,9 @@ on:
 
 jobs:
   preflight:
-    name: Static validation (Fedora 44)
+    name: Static validation (Fedora 45)
     runs-on: ubuntu-latest
-    container: fedora:44
+    container: fedora:45
     steps:
       - uses: actions/checkout@v4
       - name: Install build tools
@@ -19,7 +19,7 @@ jobs:
       - name: Run preflight
         run: |
           chmod +x build/*.sh
-          PENDO_FEDORA=44 ./build/preflight.sh
+          PENDO_FEDORA=45 ./build/preflight.sh
       - name: Build pendo-defaults RPM
         run: |
           ./build/build-rpm.sh
@@ -35,7 +35,7 @@ jobs:
     needs: preflight
     if: github.event_name == 'workflow_dispatch' && success()
     container:
-      image: fedora:44
+      image: fedora:45
       options: --privileged
     steps:
       - uses: actions/checkout@v4
@@ -43,10 +43,10 @@ jobs:
         run: |
           dnf -y install lorax-lmc-novirt pykickstart git rpm-build createrepo_c systemd-rpm-macros ImageMagick librsvg2-tools xorriso isomd5sum
       - name: Run preflight
-        run: PENDO_CONFIRM=yes PENDO_FEDORA=44 ./build/preflight.sh || true
+        run: PENDO_CONFIRM=yes PENDO_FEDORA=45 ./build/preflight.sh || true
       - name: Build ISO
         run: |
-          PENDO_CONFIRM=yes PENDO_FEDORA=44 ./build/build-iso.sh
+          PENDO_CONFIRM=yes PENDO_FEDORA=45 ./build/build-iso.sh
       - name: Upload ISO artifact
         uses: actions/upload-artifact@v4
         with:
