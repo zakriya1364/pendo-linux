@@ -1,0 +1,6 @@
+build/inspect/
+usr/bin/__pycache__/
+build/work/
+build/out/
+build/logs/
+build/repo/
