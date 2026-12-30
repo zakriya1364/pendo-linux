@@ -30,7 +30,7 @@ Status values: **tested**, **implemented but untested**, **partial**, **not star
 ## 1. Current architecture and dependencies
 
 ### pendo-linux
-- Default branch `main` = Pendo 2.0 (`2239c63`). Development branch `pendo-2.1-dev` (`6b7a13a`).
+- Default branch `main` = Pendo 2.0 (`2239c63`). Development branch `pendo-2.1-dev` (current head; see `git log`).
 - Base: Fedora 44, GNOME 50, Dash to Dock. Not Fedora 45 and not COSMIC.
 - Build: `build/build-iso.sh` fetches an upstream `fedora-kickstarts` branch, flattens `installer/kickstart/pendo-live.ks` (includes `fedora-live-workstation.ks`, `pendo-repo.ks`, `pendo-payload.ks`), then runs `livemedia-creator --no-virt` as root inside a Fedora 44 container in GitHub Actions.
 - The last ISO build (run `49089217665`, <https://github.com/zakriya1364/pendo-linux/actions/runs/49089217665>) used:
@@ -57,8 +57,8 @@ Status values: **tested**, **implemented but untested**, **partial**, **not star
 | Area | Item | Status | Evidence / note |
 |---|---|---|---|
 | Base OS | Fedora 44 GNOME live ISO in CI | tested | Run 49089217665; checksum verified |
-| Base OS | Fedora 45 base | not started | Fedora 45 exists: `Fedora-COSMIC-Live-45-1.4.x86_64.iso` on dl.fedoraproject.org; metalinks `fedora-45` and `updates-released-f45` return HTTP 200 |
-| Base OS | COSMIC desktop Spin base | not started | Fedora 45 COSMIC Spin and COSMIC Atomic exist; kiwi descriptions include COSMIC (section 4a) |
+| Base OS | Fedora 45 base | partial | Fedora 45 repos, metalinks and COSMIC Spin ISO exist. CI preflight + RPM pass in Fedora 45 (run 52688019336). KIWI COSMIC-Live ISO build added; result tracked in STATUS.md |
+| Base OS | COSMIC desktop Spin base | partial | Pinned KIWI `COSMIC-Live` build script and VM boot test added; see STATUS.md for CI result |
 | Base OS | VM boot + install test | not started | No test job in CI |
 | Identity | `/etc/os-release` Pendo identity | not started | No override; system reports Fedora |
 | Identity | Release/logo package replacement | not started | Not present |
@@ -121,16 +121,15 @@ Test command: replace `curl` with a script that cats a mock JSON file and `zenit
 ## 4. Decisions (detailed in DECISIONS.md)
 
 ### 4a. Fedora 45 COSMIC image build inputs (D2 revisited)
-Evidence gathered 2026-12-30:
+Evidence gathered 2026-12-30 (pagure.io is retired; its copy is stale and not used):
 - **Fedora 45 release exists.** `https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Spins/x86_64/iso/` lists `Fedora-COSMIC-Live-45-1.4.x86_64.iso`. `releases/45/` also has `COSMIC-Atomic/`. Fedora metalinks `fedora-45` and `updates-released-f45` return HTTP 200.
 - **Fedora COSMIC packages exist in F45.** `cosmic-session` branch `f45` exists at src.fedoraproject.org (mdapi f45 shows `cosmic-session-1.10.0-2.fc45`); rawhide has 1.12.0. The spec requires `cosmic-session`'s COSMIC app set and `system-cosmic-config`.
-- **KIWI descriptions are the Fedora path for COSMIC.** `https://pagure.io/fedora-kiwi-descriptions.git` branches: `f42`, `f43`, `f44`, `main`, `rawhide` (no `f45` branch). `main`/`rawhide` at `4aec82eba1e440cefd40bb1ea79ebcbe3bd3b71c` (2026-05-07) contain:
+- **KIWI descriptions are the Fedora path for COSMIC.** Source of truth: `https://forge.fedoraproject.org/releng/kiwi-descriptions.git`. It has an `f45` branch at commit `daf359394913068f4fc18a8b7aafc404caeb8257` (2026-09-18). That branch contains:
   - `components/desktops/cosmic.xml`: profile `COSMIC-Desktop`, group `cosmic-desktop-environment`.
   - `teams/cosmic.xml`: profiles `COSMIC-Live` (iso) and `COSMIC-Disk` (oem), bootstrap package `fedora-release-cosmic`.
   - `config.sh`: sets `livesys_session="cosmic"` for `*COSMIC*` live profiles.
-  - No `f45` branch exists yet in this repo; rawhide/main content is the current source.
-- **`fedora-kickstarts` (lorax path) stops at `f43`.** Both `pagure.io/fedora-kickstarts` and the AlmaLinux mirror list heads through `f43` plus `main`. The old build already fell back to `f43`. It cannot supply a Fedora 45 COSMIC kickstart.
-- **Decision D2 corrected:** use Fedora's **KIWI descriptions** (profile `COSMIC-Live`) as the build description for Fedora 45 COSMIC, pinned to a commit (or vendored subset). Evaluate in a throwaway CI job before replacing `livemedia-creator`. Do not keep pretending the lorax/f43 path can build F45 COSMIC.
+- **`fedora-kickstarts` (lorax path) stops at `f43`.** The AlmaLinux mirror lists heads through `f43` plus `main` (pagure.io is retired). The old build silently fell back to `f43`. `build/build-iso.sh` now fails when no exact `f$PENDO_FEDORA` branch exists (tested: Fedora 45 fails, Fedora 43 returns `f43`). The lorax path cannot build Fedora 45 COSMIC.
+- **Decision D2 corrected:** use Fedora's **KIWI descriptions** from Forge, branch `f45`, pinned commit `daf359394913068f4fc18a8b7aafc404caeb8257`, profile `COSMIC-Live`. Script: `build/build-iso-kiwi.sh`.
 
 ### 4b. COSMIC desktop defaults use cosmic-config, not dconf
 Evidence:

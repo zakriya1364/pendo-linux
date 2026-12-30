@@ -10,7 +10,7 @@ Do not close an item only because its documentation changed.
 
 ## High
 4. Platform mismatch: builds Fedora 44 GNOME; brief requires Fedora 45 COSMIC. Fedora 45 repos and COSMIC ISO exist.
-5. Commit-time ISO build uses unpinned third-party kickstarts at build time; last build used `f43` commit `d1bbfe1` (no f44/f45 branch exists). Builds are not reproducible.
+5. Old lorax ISO build uses kickstarts from an unpinned third-party mirror and cannot build f44/f45; last build used `f43` commit `d1bbfe1`. `build/build-iso.sh` now fails for Fedora 45 as required. New KIWI build pins Forge `f45` commit `daf3593`; its CI result is tracked in STATUS.md.
 6. `pendo-updates` is empty; no signed repo, no metadata signing, no stable/testing promotion.
 7. `pendo-update-manager` is an untouched Linux Mint `mintupdate` fork (APT/Debian).
 8. No VM boot, install or runtime test in CI. No built ISO is proven to boot.
@@ -22,11 +22,11 @@ Do not close an item only because its documentation changed.
 12. No `/etc/os-release` branding, no release/logo package replacement, no GRUB theme, no installer branding.
 13. No `LICENSE` file in any repo; artwork and audio provenance unverified.
 14. Reports (`2.1-README.md`, preparation report) claim features absent from the tree.
-15. Stray duplicate workflow `.pendingo/.github/workflows/pendo-2.1-iso-build.yml` outside git; invalid API usage.
+15. Stray duplicate workflow `.pendingo/.github/workflows/pendo-2.1-iso-build.yml` outside git; invalid API usage. pagure.io is retired; its kiwi-descriptions copy is stale and not used.
 16. Two in-tree workflows disagree on branch refs/triggers and both target Fedora 44.
 17. Shared-computer privacy and session isolation not implemented.
 18. Generated/vendored files (`usr/bin/__pycache__/`, `build/inspect/`) remain untracked in the working tree.
-19. `system-upgrade` has no rollback; recovery method (Btrfs pre-upgrade snapshot restore) is proposed but not tested.
+19. `system-upgrade` has no rollback; recovery method (Btrfs pre-upgrade snapshot of root plus /boot, EFI and /home backups, then restore a writable copy of the snapshot) is proposed but not tested. Status: not started until a failed upgrade is recovered in a VM.
 
 ## Low
 20. CI containers run as root; artifacts are not GPG signed or provenance-checked.

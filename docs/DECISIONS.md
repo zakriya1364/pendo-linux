@@ -9,13 +9,13 @@ Each decision records options, evidence, and reason. Revisit only with new evide
 
 ## D2. Image build tool: Fedora KIWI descriptions for Fedora 45 COSMIC
 - Options: `livemedia-creator` with `fedora-kickstarts`; Fedora `fedora-kiwi-descriptions`; `pungi`.
-- Evidence (2026-12-30):
-  - `fedora-kickstarts` branches stop at `f43` (both `pagure.io/fedora-kickstarts` and `https://git.almalinux.org/srbala/fedora-kickstarts.git`). The last Pendo ISO used `f43` commit `d1bbfe1211ead018371627991c529b4910f1bbd1`.
-  - `pagure.io/fedora-kiwi-descriptions` has branches `f42`, `f43`, `f44`, `main`, `rawhide` (no `f45` branch). `main`/`rawhide` at `4aec82eba1e440cefd40bb1ea79ebcbe3bd3b71c` (2026-05-07) define `COSMIC-Live` and `COSMIC-Disk` profiles (`cosmic-desktop-environment`, `fedora-release-cosmic`, `livesys_session="cosmic"`).
-  - Fedora 45 COSMIC Spin ISO exists: `Fedora-COSMIC-Live-45-1.4.x86_64.iso`.
-  - Fedora 45 `cosmic-session` package exists (mdapi: `1.10.0-2.fc45`); rawhide has `1.12.0`.
-- Decision: replace the live ISO build with Fedora's KIWI descriptions (`COSMIC-Live` profile) pinned to a commit. Double-check which branch Fedora uses for F45 at build time; today only rawhide/main contains the COSMIC profiles. Pin by URL + commit hash in the repo. Stop using the f43 lorax fallback for Pendo 2.1.
-- Reason: the lorax kickstart path cannot build Fedora 45 COSMIC. KIWI is Fedora's upstream tool for this image.
+- Evidence (2026-12-30, Forge reachable):
+  - Source of truth `https://forge.fedoraproject.org/releng/kiwi-descriptions.git` has branch `f45` at commit `daf359394913068f4fc18a8b7aafc404caeb8257` (2026-09-18). It defines `COSMIC-Live` (`iso`) and `COSMIC-Disk` (`oem`) profiles using `cosmic-desktop-environment`, `fedora-release-cosmic`, `livesys_session="cosmic"`, `Fedora.kiwi` release 45, packagemanager `dnf5`.
+  - pagure.io is retired. Its copy has no `f45` branch and is treated as stale, not used.
+  - `fedora-kickstarts` stops at `f43` (AlmaLinux mirror). The last Pendo ISO used `f43` commit `d1bbfe1211ead018371627991c529b4910f1bbd1`. `build/build-iso.sh` now requires the exact `f$PENDO_FEDORA` branch and fails otherwise (tested: Fedora 45 fails, Fedora 43 returns `f43`).
+  - Fedora 45 COSMIC Spin ISO exists: `Fedora-COSMIC-Live-45-1.4.x86_64.iso`; `cosmic-session` F45 branch exists.
+- Decision: build the ISO from Fedora's KIWI descriptions, branch `f45` pinned to commit `daf359394913068f4fc18a8b7aafc404caeb8257`, profile `COSMIC-Live`, via `build/build-iso-kiwi.sh`. Refuse to build if the clone HEAD does not match the pin.
+- Reason: lorax/f43 cannot build Fedora 45 COSMIC; KIWI is Fedora's upstream tool for this image.
 
 ## D3. Fedora 45 and COSMIC only
 - Decision: target Fedora 45 with COSMIC only. No GNOME default. Fedora 45 release exists (ISOs on dl.fedoraproject.org; metalinks `fedora-45` and `updates-released-f45` return HTTP 200).
@@ -26,16 +26,24 @@ Each decision records options, evidence, and reason. Revisit only with new evide
 - Reason: supported Fedora path, keeps repositories working, no reinstall.
 
 ## D5. Filesystem and recovery (corrected)
+- Status: **not started** for the recovery test. Must stay not started until a failed upgrade has actually been recovered in a VM.
 - Options: keep Fedora default Btrfs; ext4/XFS as currently modified in the repo; image rollback.
 - Evidence:
-  - Fedora's KIWI `components/boot.xml` (`BootDiskCore`) uses `filesystem="btrfs" btrfs_root_is_subvolume="true"`, `fsmountoptions="x-systemd.growfs,compress=zstd:1"`, ext4 `/boot`, 500 MB EFI partition, GPT/UEFI. Fedora's default is Btrfs with subvolumes.
-  - Current repo deviates: `build/build-iso.sh` forces the live root partition to `ext4`; `pendo-install.ks` uses XFS on LVM.
+  - Fedora's KIWI `components/boot.xml` (`BootDiskCore`) uses `filesystem="btrfs" btrfs_root_is_subvolume="true"`, `fsmountoptions="x-systemd.growfs,compress=zstd:1"`, separate ext4 `/boot`, 500 MB EFI partition, GPT/UEFI. Fedora's default is Btrfs with subvolumes.
+  - Current repo deviates: `build/build-iso.sh` forces live root ext4; `pendo-install.ks` uses XFS on LVM.
   - `dnf5 system-upgrade` has **no rollback**: it replaces packages in place and does not snapshot or undo.
 - Decision:
   - For installed systems, use Fedora's default Btrfs layout with subvolumes. Do not force ext4/XFS.
-  - Recovery proposal to test in a VM (Phase 6): before an upgrade, create a read-only snapshot of the root subvolume (`btrfs subvolume snapshot -r / /var/backups/pendo-pre-upgrade-<date>`) and run the `/home` backup helper. On failure, boot Fedora rescue media, mount the Btrfs pool and boot/restore the snapshot (or boot the previous kernel for non-filesystem failures).
-  - Until the VM test passes, document the actual recovery as rescue boot + backup restore only.
-- Reason: no built-in rollback exists, so recovery needs a real, testable mechanism. Btrfs snapshots are native to Fedora's default layout.
+  - Recovery proposal (to test in a VM, Phase 6):
+    1. **Before upgrade, back up all boot-critical parts**, not just root:
+       - read-only snapshot of the root Btrfs subvolume: `btrfs subvolume snapshot -r / /var/backups/pendo-pre-upgrade-<date>/root`;
+       - copy of `/boot` (kernel, initramfs, GRUB config) to the backup location, since `/boot` is a separate ext4 partition and is not inside the root snapshot;
+       - copy of the EFI system partition contents (`/boot/efi/EFI`, including shim/GRUB) to the backup location;
+       - `/home` backup with the existing backup helper.
+    2. **To recover a failed upgrade:** boot Fedora rescue media, mount the Btrfs pool read-only first, then create a **writable copy** of the read-only snapshot (for example `btrfs subvolume snapshot <ro-snapshot> <new-root>` or `btrfs property set -ts <copy> ro false` on a copied snapshot — never write to the read-only snapshot), swap the broken root subvolume with the writable copy, restore `/boot` and `/boot/efi/EFI` from the backup, then re-check GRUB/initramfs.
+    3. For non-filesystem failures, boot the previous kernel or rescue entry first.
+  - Until the VM test recovers a deliberately failed upgrade, document the only working recovery as rescue boot + backup restore. The tested snapshot restore is "not started".
+- Reason: no built-in rollback exists; `/boot` and the EFI partition are outside the root snapshot and must be covered explicitly.
 
 ## D6. Licensing
 - Decision: **blocked pending owner decision.** No `LICENSE` file exists. Artwork and audio provenance unverified. Do not redistribute unverified audio.

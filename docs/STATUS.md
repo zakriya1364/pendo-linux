@@ -14,9 +14,9 @@ Last updated: 2026-12-30 (audit corrections applied; Phase 2 step 1: Fedora 45 C
 | Feature | Status | Next step |
 |---|---|---|
 | Fedora 44 GNOME live ISO in CI | tested | Replace with Fedora 45 COSMIC via KIWI |
-| Fedora 45 base | partial | Preflight + RPM pass in Fedora 45 (`93da085`, run 52688019336); ISO kickstart still GNOME/f43 |
-| COSMIC desktop base | not started | Next: pin `fedora-kiwi-descriptions` `COSMIC-Live` profile (rawhide/main `4aec82e`; no f45 branch yet) |
-| VM boot and install test | not started | Add QEMU job to CI |
+| Fedora 45 base | partial | Preflight + RPM pass in Fedora 45 (run 52688019336). KIWI COSMIC-Live build added; CI result in verified runs below |
+| COSMIC desktop base | partial | Pinned Forge `f45` commit `daf3593`, `build/build-iso-kiwi.sh` profile `COSMIC-Live`; result in verified runs below |
+| VM boot and install test | partial | QEMU boot smoke test job + `build/test-iso-vm.sh` added; result in verified runs below. Install test not started |
 | `/etc/os-release` Pendo identity | not started | Add `pendo-release` package (COSMIC based) |
 | Release/logo package replacement | not started | Build `pendo-release` |
 | GRUB theme and Pendo entries | not started | Design + package |
@@ -24,7 +24,7 @@ Last updated: 2026-12-30 (audit corrections applied; Phase 2 step 1: Fedora 45 C
 | COSMIC desktop defaults | not started | Use cosmic-config RON files in `/usr/share/cosmic/...`, not dconf |
 | Installer branding | not started | Customize installer text/logo |
 | Fastfetch branding | implemented but untested | Verify on COSMIC VM |
-| Live ISO kickstart | tested | Replace with KIWI description; pin commit |
+| Live ISO kickstart (lorax f43) | partial | `build/build-iso.sh` now fails unless exact `f45` branch exists (tested: fails for 45). New builds use `build/build-iso-kiwi.sh` |
 | Unattended install (`pendo-install.ks`) | partial | Fix UEFI bootloader; test BIOS and UEFI |
 | Legacy BIOS support statement | not started | Decide and document |
 | Secure Boot with Pendo firmware entry | not started | Verify Fedora signed chain; document |
@@ -46,7 +46,7 @@ Last updated: 2026-12-30 (audit corrections applied; Phase 2 step 1: Fedora 45 C
 | Session isolation on shared PCs | not started | Design with COSMIC and PAM |
 | Educational apps set | partial | Verify on COSMIC |
 | Accessibility audit for COSMIC | not started | Audit and report gaps |
-| Btrfs default + snapshot recovery | not started | Use Fedora Btrfs layout; test pre-upgrade snapshot restore in VM |
+| Btrfs default + snapshot recovery | not started | Use Fedora Btrfs layout; back up root snapshot, /boot, EFI and /home; test restoring a writable copy of the snapshot after a failed upgrade in a VM |
 | Documentation set | partial | Fill guides as features land |
 
 ## Verified CI runs
