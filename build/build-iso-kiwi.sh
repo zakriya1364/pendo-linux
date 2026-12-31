@@ -31,10 +31,11 @@ ACTUAL="$(git -C "$SRC" rev-parse HEAD)"
 echo "Using kiwi-descriptions $KIWI_BRANCH at pinned commit $ACTUAL"
 
 # Build the local Pendo RPM repository so pendo-release is available.
-if [ ! -s "$ROOT/build/repo/pendo-release-"*.rpm 2>/dev/null ]; then
+if [ ! -s "$ROOT/build/repo/pendo-release-"*.rpm 2>/dev/null ] || [ ! -s "$ROOT/build/repo/pendo-defaults-"*.rpm 2>/dev/null ]; then
   "$ROOT/build/build-rpm.sh"
 fi
 [ -s "$ROOT/build/repo/pendo-release-"*.rpm ] || { echo "ERROR: pendo-release RPM missing from $ROOT/build/repo" >&2; exit 1; }
+[ -s "$ROOT/build/repo/pendo-defaults-"*.rpm ] || { echo "ERROR: pendo-defaults RPM missing from $ROOT/build/repo" >&2; exit 1; }
 
 # Integrate pendo-release into the COSMIC image description.
 # Replace Fedora's cosmic release package and expose the local repo to KIWI.
@@ -46,6 +47,12 @@ repo = pathlib.Path(sys.argv[2])
 cosmic = src / "teams" / "cosmic.xml"
 text = cosmic.read_text()
 text = text.replace("fedora-release-cosmic", "pendo-release")
+# Install pendo-defaults alongside the release package in the COSMIC image.
+if 'pendo-defaults' not in text:
+    text = text.replace(
+        '<package name="pendo-release"/>',
+        '<package name="pendo-release"/>\n\t\t<package name="pendo-defaults"/>',
+    )
 cosmic.write_text(text)
 
 kiwi = src / "Fedora.kiwi"
@@ -58,7 +65,7 @@ block = (
 if 'alias="pendo"' not in text:
     text = text.replace("</image>", block + "</image>", 1)
 kiwi.write_text(text)
-print("Integrated pendo-release and local pendo repo into KIWI description")
+print("Integrated pendo-release, pendo-defaults and local pendo repo into KIWI description")
 PY
 
 # Upstream kiwi-build wrapper passes --color-output, which the packaged

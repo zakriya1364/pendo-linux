@@ -34,6 +34,6 @@ tar -C "$WORK/src" -czf "$TOP2/SOURCES/pendo-release-2.1.tar.gz" pendo-release-2
 rpmbuild --define "_topdir $TOP2" -ba "$PKG2/pendo-release.spec"
 cp "$TOP2"/RPMS/noarch/pendo-release-*.rpm "$REPO/"
 
-createrepo_c "$REPO"
+createrepo_c --groupfile "$ROOT/packages/pendo-package-groups.xml" "$REPO"
 printf 'repo --name=pendo --baseurl=file://%s --cost=50\n' "$REPO" > "$KSDIR/pendo-repo.ks"
 echo "Local repo ready: $REPO"

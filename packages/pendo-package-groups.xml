@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE comps PUBLIC "-//Red Hat, Inc.//DTD Comps info//EN" "comps.dtd">
+<comps>
+  <group>
+    <id>pendo-base</id>
+    <name>Pendo Base</name>
+    <description>Mandatory Pendo Linux base components.</description>
+    <default>true</default>
+    <uservisible>false</uservisible>
+    <packagelist>
+      <packagereq type="mandatory">pendo-release</packagereq>
+      <packagereq type="mandatory">pendo-defaults</packagereq>
+    </packagelist>
+  </group>
+  <group>
+    <id>pendo-desktop</id>
+    <name>Pendo Desktop Integration</name>
+    <description>Pendo desktop integration (future).</description>
+    <default>false</default>
+    <uservisible>false</uservisible>
+    <packagelist>
+    </packagelist>
+  </group>
+  <group>
+    <id>pendo-education</id>
+    <name>Pendo Educational Applications</name>
+    <description>Vetted educational applications for the COSMIC image (future).</description>
+    <default>false</default>
+    <uservisible>false</uservisible>
+    <packagelist>
+    </packagelist>
+  </group>
+  <group>
+    <id>pendo-admin</id>
+    <name>Pendo Administration Tools</name>
+    <description>School administration tools (future).</description>
+    <default>false</default>
+    <uservisible>false</uservisible>
+    <packagelist>
+    </packagelist>
+  </group>
+  <group>
+    <id>pendo-optional</id>
+    <name>Pendo Optional Applications</name>
+    <description>Optional applications (future).</description>
+    <default>false</default>
+    <uservisible>false</uservisible>
+    <packagelist>
+    </packagelist>
+  </group>
+</comps>

@@ -3,7 +3,7 @@
 Read at the start of every session. Update after every step.
 Status values: tested, implemented but untested, partial, not started, blocked.
 
-Last updated: 2026-12-31 (ISO build recovered: commit 6648f5e pushed; CI run 52904146291 all jobs succeeded, including KIWI COSMIC ISO build in 25m33s and artifact verification; pendo-release built and installed in the ISO; boot/install still manual).
+Last updated: 2026-12-31 (Milestone 1 base image integration started: pendo-defaults integrated into KIWI build; Plymouth script rewritten; plymouthd.conf added; Pendo package groups file created. COSMIC branding config still needs validation. No fresh ISO build yet.)
 
 ## Branch and work state
 - `main`: Pendo 2.0 baseline (Fedora 44 GNOME), kept stable.

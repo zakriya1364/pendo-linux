@@ -59,6 +59,7 @@ dconf update || :
 %config(noreplace) /etc/ssh/sshd_config.d/10-pendo.conf
 %config(noreplace) /etc/gitconfig
 %config(noreplace) /etc/xdg/fastfetch/config.jsonc
+%config(noreplace) /etc/plymouth/plymouthd.conf
 /etc/profile.d/pendo-dev.sh
 /etc/skel/Portfolio
 %dir /etc/pendo
