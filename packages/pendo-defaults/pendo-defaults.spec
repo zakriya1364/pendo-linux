@@ -10,6 +10,7 @@ Requires:       dconf
 Requires:       gnome-shell-extension-dash-to-dock
 Requires:       rsync
 Requires:       flatpak
+Requires:       plymouth
 BuildRequires:  systemd-rpm-macros
 BuildRequires:  ImageMagick
 BuildRequires:  librsvg2-tools
@@ -50,6 +51,13 @@ install -D -m 0644 assets/pendo-logo.svg \
 install -D -m 0644 build/pendo-logo.png \
     %{buildroot}/usr/share/plymouth/themes/pendo/logo.png
 
+%post
+# Select the Pendo Plymouth theme without owning /etc/plymouth/plymouthd.conf
+# (that file is owned by the plymouth package).
+if command -v plymouth-set-default-theme >/dev/null 2>&1; then
+    plymouth-set-default-theme pendo >/dev/null 2>&1 || :
+fi
+
 %posttrans
 dconf update || :
 
@@ -59,7 +67,6 @@ dconf update || :
 %config(noreplace) /etc/ssh/sshd_config.d/10-pendo.conf
 %config(noreplace) /etc/gitconfig
 %config(noreplace) /etc/xdg/fastfetch/config.jsonc
-%config(noreplace) /etc/plymouth/plymouthd.conf
 /etc/profile.d/pendo-dev.sh
 /etc/skel/Portfolio
 %dir /etc/pendo

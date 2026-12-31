@@ -18,7 +18,7 @@ Do not close an item only because its documentation changed.
 10. Committed `pendo-update-check` prototype has 3 verified bugs: stable returns oldest release (v2.0 from [v2.2,v2.1,v2.0]); testing skips pre-release-tagged releases (v2.3-testing returns none); HTTP 404 JSON object raises `AttributeError`.
 
 ## Medium
-11. Plymouth script rewritten in Plymouth script language (Milestone 1); initramfs selection via `/etc/plymouth/plymouthd.conf` (Theme=pendo) added to pendo-defaults. Not yet build- or boot-verified; visual success unproven.
+11. Plymouth script rewritten in Plymouth script language (Milestone 1); theme selection done via %post (`plymouth-set-default-theme pendo`) instead of owning `/etc/plymouth/plymouthd.conf` (owned by plymouth package). Not yet build- or boot-verified; visual success unproven.
 12. `/etc/os-release` branding and a `pendo-release` package now exist (implemented but untested); GRUB theme and installer branding still absent. `pendo-release` now preserves `fedora-release-common` and only replaces Fedora identity packages, so presets, issue files, swidtag, macros, CPE and dnf defaults are kept. `/etc/fedora-release` still reports Fedora via common's `/usr/lib/fedora-release`.
 13. No `LICENSE` file in any repo; artwork and audio provenance unverified.
 14. Reports (`2.1-README.md`, preparation report) claim features absent from the tree.
