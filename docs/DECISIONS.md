@@ -76,7 +76,7 @@ Each decision records options, evidence, and reason. Revisit only with new evide
 - Note: CI runs in Fedora containers as root; `build-iso.sh` requires root inside the disposable container. The earlier "non-root build" claim was wrong.
 
 ## D12. Pendo release identity package (pendo-release)
-- Status: implemented but untested (RPM build and install unverified locally).
+- Status: implemented but untested (RPM built and installed in KIWI COSMIC ISO in CI run `52904146291`; runtime identity verification pending).
 - Package: `packages/pendo-release` (spec + root tree). Ships `/usr/lib/os-release` (ID=pendo, ID_LIKE=fedora, VERSION_ID="45") plus `/etc/os-release`, `/etc/fedora-release`, `/etc/redhat-release`, `/etc/system-release`.
 - Evidence (static, 2026-12-30):
   - Tarball layout matches `%autosetup -n %{name}-%{version}` (`pendo-release-2.1/` with `root/`).

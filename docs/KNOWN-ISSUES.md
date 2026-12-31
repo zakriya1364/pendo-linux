@@ -10,7 +10,7 @@ Do not close an item only because its documentation changed.
 
 ## High
 4. Platform mismatch: builds Fedora 44 GNOME; brief requires Fedora 45 COSMIC. Fedora 45 repos and COSMIC ISO exist.
-5. Old lorax ISO build uses kickstarts from an unpinned third-party mirror and cannot build f44/f45; last build used `f43` commit `d1bbfe1`. `build/build-iso.sh` now fails for Fedora 45 as required. New KIWI build pins Forge `f45` commit `daf3593`; its CI result is tracked in STATUS.md.
+5. Legacy lorax ISO build (`build/build-iso.sh`) now uses the authoritative Forge spin-kickstarts source and fails closed (no f44/f45 kickstart branch); Fedora 45 COSMIC builds use the pinned KIWI path (`build/build-iso-kiwi.sh`, run `52904146291` succeeded).
 6. `pendo-updates` is empty; no signed repo, no metadata signing, no stable/testing promotion.
 7. `pendo-update-manager` is an untouched Linux Mint `mintupdate` fork (APT/Debian).
 8. No VM boot, install or runtime test in CI. No built ISO is proven to boot.
@@ -29,7 +29,7 @@ Do not close an item only because its documentation changed.
 19. `system-upgrade` has no rollback; recovery method (Btrfs pre-upgrade snapshot of root plus /boot, EFI and /home backups, then restore a writable copy of the snapshot) is proposed but not tested. Status: not started until a failed upgrade is recovered in a VM.
 
 ## Medium
-23. `pendo-release` RPM has not been built or install-tested locally (no `rpmbuild`, `dnf`, or container runtime in this environment). Static checks only: tarball layout, symlink targets, spec fields, bash syntax. CI (Fedora 45) must validate metadata, file list, dependencies, repo metadata and an install dry run.
+23. `pendo-release` RPM built and integrated in CI run `52904146291` (metadata, file list, provides/requires/conflicts/obsoletes verified; installed alongside fedora-release-common in the KIWI ISO). Local build still not possible (no rpmbuild/dnf/container runtime). Runtime identity verification pending.
 
 ## Low
 20. CI containers run as root; artifacts are not GPG signed or provenance-checked.

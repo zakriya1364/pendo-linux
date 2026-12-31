@@ -3,7 +3,7 @@
 Read at the start of every session. Update after every step.
 Status values: tested, implemented but untested, partial, not started, blocked.
 
-Last updated: 2026-12-30 (pendo-release reworked to preserve fedora-release-common; KIWI COSMIC integration added; CI run 52729324480: preflight and RPM build succeeded; ISO build failed on pre-existing missing f45 kickstart branch).
+Last updated: 2026-12-31 (ISO build recovered: commit 6648f5e pushed; CI run 52904146291 all jobs succeeded, including KIWI COSMIC ISO build in 25m33s and artifact verification; pendo-release built and installed in the ISO; boot/install still manual).
 
 ## Branch and work state
 - `main`: Pendo 2.0 baseline (Fedora 44 GNOME), kept stable.
@@ -14,17 +14,17 @@ Last updated: 2026-12-30 (pendo-release reworked to preserve fedora-release-comm
 | Feature | Status | Next step |
 |---|---|---|
 | Fedora 44 GNOME live ISO in CI | tested | Replace with Fedora 45 COSMIC via KIWI |
-| Fedora 45 base | partial | Preflight + RPM pass in Fedora 45 (run 52688019336). Pinned KIWI COSMIC-Live ISO build succeeded in run 52690718354. Boot test still manual |
-| COSMIC desktop base | implemented but untested | Pinned Forge `f45` commit `daf3593`; `build/build-iso-kiwi.sh` profile `COSMIC-Live` succeeded in CI run `52690718354`. Boot/install still manual on physical hardware |
+| Fedora 45 base | implemented but untested | Preflight, RPM and KIWI COSMIC ISO build succeeded in run 52904146291. Boot/install test still manual |
+| COSMIC desktop base | implemented but untested | Pinned Forge `f45` commit `daf3593`; `build/build-iso-kiwi.sh` profile `COSMIC-Live` succeeded in CI run `52904146291`. Boot/install still manual on physical hardware |
 | VM boot and install test | not started | Deferred by owner: no VM/QEMU tests in CI. Manual boot/install test on physical hardware at the end. |
-| `/etc/os-release` Pendo identity | implemented but untested | `packages/pendo-release` now preserves `fedora-release-common` and replaces only identity packages; payload and KIWI COSMIC path install it; CI RPM build succeeded in run `52729324480` |
-| Release/logo package replacement | partial | `pendo-release` package corrected and added to `pendo-payload.ks`; not yet proven installed in a built ISO |
+| `/etc/os-release` Pendo identity | implemented but untested | `packages/pendo-release` preserves `fedora-release-common` and replaces only identity packages; built and installed in KIWI ISO in run `52904146291`. Runtime identity verification pending |
+| Release/logo package replacement | implemented but untested | `pendo-release` built and installed in the KIWI COSMIC ISO in run `52904146291` (pendo-release + fedora-release-common both present). Runtime verification pending |
 | GRUB theme and Pendo entries | not started | Design + package |
 | Plymouth theme | partial | Rewrite `pendo.script` in script-plugin language; select in initramfs |
 | COSMIC desktop defaults | not started | Use cosmic-config RON files in `/usr/share/cosmic/...`, not dconf |
 | Installer branding | not started | Customize installer text/logo |
 | Fastfetch branding | implemented but untested | Verify on COSMIC VM |
-| Live ISO kickstart (lorax f43) | partial | `build/build-iso.sh` now fails unless exact `f45` branch exists (tested: fails for 45). New builds use `build/build-iso-kiwi.sh` |
+| Live ISO kickstart (lorax) | partial | `build/build-iso.sh` now uses authoritative Forge spin-kickstarts source and fails closed (no f44/f45 branch); Fedora 45 COSMIC uses `build/build-iso-kiwi.sh` |
 | Unattended install (`pendo-install.ks`) | partial | Fix UEFI bootloader; test BIOS and UEFI |
 | Legacy BIOS support statement | not started | Decide and document |
 | Secure Boot with Pendo firmware entry | not started | Verify Fedora signed chain; document |
@@ -54,3 +54,4 @@ Last updated: 2026-12-30 (pendo-release reworked to preserve fedora-release-comm
 - `52685150072` — preflight + RPM build passed after CI tool fix (Fedora 44). <https://github.com/zakriya1364/pendo-linux/actions/runs/52685150072>
 - `52688019336` — preflight + RPM passed in Fedora 45 after base bump (ISO job cancelled; kickstart not yet COSMIC). <https://github.com/zakriya1364/pendo-linux/actions/runs/52688019336>
 - `52690718354` — pinned KIWI COSMIC-Live ISO build succeeded in 24m21s on Fedora 45 container; commit `e66cc91`; artifact `pendo-linux-iso-kiwi` (ISO `pendo-linux-2.1-x86_64.iso`, volid `Fedora-CSMC-Live-45`). <https://github.com/zakriya1364/pendo-linux/actions/runs/52690718354>
+- `52904146291` — full workflow on commit `6648f5e`: source verification, preflight, RPM build (pendo-defaults and pendo-release inspected), KIWI COSMIC ISO build (25m33s) and artifact verification all succeeded; artifact `pendo-linux-iso`. <https://github.com/zakriya1364/pendo-linux/actions/runs/52904146291>
