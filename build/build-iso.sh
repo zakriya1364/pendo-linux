@@ -20,13 +20,19 @@ done
 KS="$WORK/ks"; rm -rf "$KS"; mkdir -p "$KS"
 
 # --- Fedora kickstarts ------------------------------------------------------
-# pagure.io is retired, so its copy is stale and not used. Fedora moved image
-# definitions to KIWI after f43 (see build/build-iso-kiwi.sh for the Fedora 45
-# path). This script only accepts the EXACT f$PENDO_FEDORA branch. If that
-# branch does not exist, the build must fail: no fallback to an older release
-# or to main/rawhide.
+# pagure.io is retired. The authoritative copy now lives on Fedora Forge as
+# releng/spin-kickstarts (mirrored at git.almalinux.org/srbala, which stops at
+# f43). Fedora moved image definitions to KIWI for Fedora 42+, so no f44/f45
+# kickstart branch exists. This script only accepts the EXACT f$PENDO_FEDORA
+# branch. If that branch does not exist, the build must fail: no fallback to an
+# older release or to main/rawhide. Fedora 45 COSMIC uses build/build-iso-kiwi.sh.
+# Authoritative Fedora source: Forge spin-kickstarts. pagure.io is retired and
+# its copy (mirrored at git.almalinux.org/srbala) stops at f43; Fedora moved
+# image definitions to KIWI for Fedora 42+, so no f44/f45 kickstart branch
+# exists. This list keeps the legacy lorax path on the authoritative source;
+# Fedora 45 COSMIC builds use build/build-iso-kiwi.sh instead.
 KS_REPO_URLS=(
-  "https://git.almalinux.org/srbala/fedora-kickstarts.git"
+  "https://forge.fedoraproject.org/releng/spin-kickstarts.git"
 )
 
 select_ks_ref() {
@@ -59,6 +65,7 @@ if [ -z "$KSREF" ]; then
   echo "ERROR: no Fedora kickstart branch f${PENDO_FEDORA} found." >&2
   echo "       Tried: ${KS_REPO_URLS[*]}" >&2
   echo "       Refusing to fall back to an older branch or main/rawhide." >&2
+  echo "       Fedora 42+ images are built with KIWI, not kickstarts; for Fedora 45 COSMIC use build/build-iso-kiwi.sh." >&2
   exit 1
 fi
 echo "Using fedora-kickstarts $KSREF (commit $(git -C "$KS/upstream" rev-parse --short HEAD)) from $KSURL"

@@ -112,7 +112,7 @@ jobs:
           path: build/repo/*.rpm
 
   iso-build:
-    name: Build live ISO
+    name: Build live ISO (KIWI COSMIC)
     runs-on: ubuntu-latest
     needs: rpm-build
     timeout-minutes: 180
@@ -126,14 +126,14 @@ jobs:
 
       - name: Install ISO build tools
         run: |
-          dnf -y install lorax-lmc-novirt anaconda-core anaconda-tui pykickstart git rpm-build createrepo_c systemd-rpm-macros ImageMagick librsvg2-tools xorriso isomd5sum grub2-tools grub2-tools-extra
+          dnf -y install kiwi kiwi-systemdeps distribution-gpg-keys git rpm-build createrepo_c systemd-rpm-macros ImageMagick librsvg2-tools xorriso isomd5sum tar gzip xz
 
       - name: Build ISO
         run: |
           chmod +x build/*.sh
           mkdir -p build/logs
           set -o pipefail
-          PENDO_CONFIRM=yes PENDO_FEDORA=45 ./build/build-iso.sh 2>&1 | tee build/logs/iso-build.log
+          PENDO_CONFIRM=yes ./build/build-iso-kiwi.sh 2>&1 | tee build/logs/iso-build.log
 
       - name: Verify ISO and SHA-256
         run: |
