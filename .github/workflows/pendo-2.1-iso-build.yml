@@ -85,17 +85,27 @@ jobs:
 
       - name: Inspect RPM contents
         run: |
-          ls -l build/repo/*.rpm
-          for r in build/repo/pendo-defaults-*.rpm build/repo/pendo-release-*.rpm; do
-            echo "===== $r ====="
-            rpm -qip "$r"
-            echo "--- packaged files ---"
-            rpm -qlp "$r"
-            echo "--- provides ---"
-            rpm -qp --provides "$r"
-            echo "--- requires ---"
-            rpm -qp --requires "$r"
-          done
+          mkdir -p build/logs
+          {
+            echo "===== RPM Inspection Report ====="
+            echo "Date: $(date -Iseconds)"
+            echo ""
+            ls -l build/repo/*.rpm
+            echo ""
+            for r in build/repo/pendo-defaults-*.rpm build/repo/pendo-release-*.rpm; do
+              echo "===== $r ====="
+              echo "--- package info ---"
+              rpm -qip "$r"
+              echo "--- packaged files ---"
+              rpm -qlp "$r"
+              echo "--- provides ---"
+              rpm -qp --provides "$r"
+              echo "--- requires ---"
+              rpm -qp --requires "$r"
+              echo ""
+            done
+          } > build/logs/rpm-inspection.txt 2>&1
+          cat build/logs/rpm-inspection.txt
 
       - name: Upload RPM build log
         if: always()
@@ -103,6 +113,14 @@ jobs:
         with:
           name: rpm-build-log
           path: build/logs/rpm-build.log
+          if-no-files-found: warn
+
+      - name: Upload RPM inspection report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rpm-inspection-report
+          path: build/logs/rpm-inspection.txt
           if-no-files-found: warn
 
       - name: Upload RPM artifact
@@ -146,12 +164,33 @@ jobs:
           test -n "$SUM"
           ( cd "$(dirname "$ISO")" && sha256sum -c "$(basename "$SUM")" )
 
+      - name: Inspect image root
+        run: |
+          set -euo pipefail
+          chmod +x build/inspect-image.sh
+          IMAGE_ROOT=$(find build/work -name "image-root" -type d 2>/dev/null | head -n1)
+          if [ -z "$IMAGE_ROOT" ]; then
+            echo "ERROR: Could not find image root" >&2
+            exit 1
+          fi
+          echo "Image root: $IMAGE_ROOT"
+          build/inspect-image.sh "$IMAGE_ROOT" build/logs/pendo-image-inspection.txt
+          cat build/logs/pendo-image-inspection.txt
+
       - name: Upload ISO build log
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: iso-build-log
           path: build/logs/iso-build.log
+          if-no-files-found: warn
+
+      - name: Upload image inspection report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pendo-image-inspection
+          path: build/logs/pendo-image-inspection.txt
           if-no-files-found: warn
 
       - name: Upload ISO artifact
